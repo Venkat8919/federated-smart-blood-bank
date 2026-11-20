@@ -6,6 +6,11 @@ import sys
 
 def main():
     """Run administrative tasks."""
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    root_dir = os.path.dirname(base_dir)
+    for p in [base_dir, root_dir]:
+        if p not in sys.path:
+            sys.path.insert(0, p)
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
     try:
         from django.core.management import execute_from_command_line

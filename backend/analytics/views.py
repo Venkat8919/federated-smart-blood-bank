@@ -1,5 +1,6 @@
 """
-ViewSets and API Views for Analytics Dashboards and SHAP Explainable AI.
+ViewSets and API Views for Analytics Dashboards, SHAP Explainable AI,
+Demand Forecasting, Federated Learning Status, and Automated Inventory Monitoring.
 """
 
 import os
@@ -10,7 +11,13 @@ from rest_framework.response import Response
 
 from analytics.models import InventoryAuditSummary, TransferMetric
 from analytics.serializers import InventoryAuditSummarySerializer, TransferMetricSerializer
-from analytics.services import AnalyticsService, ExplainabilityService
+from analytics.services import (
+    AnalyticsService,
+    ExplainabilityService,
+    DemandPredictionService,
+    FederatedLearningStatusService
+)
+from inventory.monitoring import InventoryMonitoringService
 from hospitals.models import BloodBank
 
 
@@ -102,3 +109,67 @@ class ExplainabilityPlotView(APIView):
         if not file_path or not os.path.exists(file_path):
             raise Http404(f"SHAP plot '{plot_type}' not found.")
         return FileResponse(open(file_path, "rb"), content_type="image/png")
+
+
+class DemandPredictionView(APIView):
+    """
+    Returns multi-step blood demand forecasts, multi-model trajectories,
+    and blood group-wise supply vs demand deficit analysis.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        bank_id = request.query_params.get("blood_bank")
+        horizon = int(request.query_params.get("horizon_days", 7))
+        data = DemandPredictionService.get_predictions(blood_bank_id=bank_id, horizon_days=horizon)
+        return Response(data)
+
+
+class FederatedLearningStatusView(APIView):
+    """
+    Returns Flower federated learning grid status, round convergence loss curves,
+    and connected client node metrics.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        data = FederatedLearningStatusService.get_federated_status()
+        return Response(data)
+
+
+class InventoryMonitorRunView(APIView):
+    """
+    Triggers an automated inventory monitoring sweep:
+    - Sweeps expired units
+    - Evaluates low stock
+    - Generates imminent expiry alerts
+    - Runs ML demand prediction and flags predicted shortage alerts
+    - Identifies surplus and computes inter-bank transfer recommendations
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        bank_id = request.data.get("blood_bank")
+        blood_bank = None
+        if bank_id:
+            blood_bank = BloodBank.objects.filter(id=bank_id).first()
+
+        results = InventoryMonitoringService.run_full_monitoring_cycle(blood_bank=blood_bank)
+        return Response(results)
+
+
+class InventoryMonitorStatusView(APIView):
+    """
+    Returns real-time inventory health overview including active alerts,
+    expirations, and transfer recommendations.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        bank_id = request.query_params.get("blood_bank")
+        blood_bank = None
+        if bank_id:
+            blood_bank = BloodBank.objects.filter(id=bank_id).first()
+
+        summary = InventoryMonitoringService.get_monitoring_dashboard_summary(blood_bank=blood_bank)
+        return Response(summary)

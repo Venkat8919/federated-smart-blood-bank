@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import {
   TrendingUp,
   Cpu,
@@ -8,9 +9,14 @@ import {
   ArrowRight,
   ShieldCheck,
   Calendar,
-  Zap
+  Zap,
+  Play,
+  CheckCircle2,
+  RefreshCw,
+  HelpCircle,
+  Truck
 } from "lucide-react";
-import { getDemandPredictions } from "../api/ai";
+import { getDemandPredictions, triggerInventoryMonitor } from "../api/ai";
 import { LoadingSpinner } from "../components/common/LoadingSpinner";
 import { Badge } from "../components/common/Badge";
 import {
@@ -28,21 +34,38 @@ export const DemandPredictionPage = () => {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedHorizon, setSelectedHorizon] = useState("7_DAYS");
+  const [monitoringRunning, setMonitoringRunning] = useState(false);
+  const [monitoringResult, setMonitoringResult] = useState(null);
+
+  const fetchPredictions = async () => {
+    setLoading(true);
+    try {
+      const res = await getDemandPredictions();
+      setData(res);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchPredictions = async () => {
-      setLoading(true);
-      try {
-        const res = await getDemandPredictions();
-        setData(res);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
     fetchPredictions();
   }, []);
+
+  const handleRunMonitoring = async () => {
+    setMonitoringRunning(true);
+    try {
+      const res = await triggerInventoryMonitor();
+      setMonitoringResult(res);
+      // Refresh predictions to reflect any changes
+      await fetchPredictions();
+    } catch (err) {
+      console.error("Monitoring run failed:", err);
+    } finally {
+      setMonitoringRunning(false);
+    }
+  };
 
   if (loading) {
     return <LoadingSpinner fullHeight message="Running PyTorch Bi-LSTM inference..." />;
@@ -71,29 +94,72 @@ export const DemandPredictionPage = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 bg-slate-100 p-1 rounded-xl">
+        <div className="flex items-center gap-3">
           <button
-            onClick={() => setSelectedHorizon("7_DAYS")}
-            className={`px-3 py-1.5 text-xs font-bold rounded-lg transition ${
-              selectedHorizon === "7_DAYS"
-                ? "bg-white text-slate-900 shadow-xs"
-                : "text-slate-500 hover:text-slate-800"
-            }`}
+            onClick={handleRunMonitoring}
+            disabled={monitoringRunning}
+            className="flex items-center gap-2 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-sm transition disabled:opacity-50"
           >
-            7-Day Horizon
+            {monitoringRunning ? (
+              <RefreshCw className="w-4 h-4 animate-spin" />
+            ) : (
+              <Play className="w-4 h-4 fill-white" />
+            )}
+            Run Inventory Monitor Sweep
           </button>
-          <button
-            onClick={() => setSelectedHorizon("30_DAYS")}
-            className={`px-3 py-1.5 text-xs font-bold rounded-lg transition ${
-              selectedHorizon === "30_DAYS"
-                ? "bg-white text-slate-900 shadow-xs"
-                : "text-slate-500 hover:text-slate-800"
-            }`}
-          >
-            30-Day Monthly
-          </button>
+
+          <div className="flex items-center gap-2 bg-slate-100 p-1 rounded-xl">
+            <button
+              onClick={() => setSelectedHorizon("7_DAYS")}
+              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition ${
+                selectedHorizon === "7_DAYS"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              7-Day Horizon
+            </button>
+            <button
+              onClick={() => setSelectedHorizon("30_DAYS")}
+              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition ${
+                selectedHorizon === "30_DAYS"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              30-Day Monthly
+            </button>
+          </div>
         </div>
       </div>
+
+      {/* Monitoring Run Notification Banner */}
+      {monitoringResult && (
+        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 flex items-start justify-between shadow-xs">
+          <div className="flex items-start gap-3">
+            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+            <div>
+              <h4 className="text-sm font-bold text-emerald-800">
+                Automated Inventory Monitoring Cycle Executed
+              </h4>
+              <p className="text-xs text-emerald-700 mt-1">
+                Swept inventory:{" "}
+                <span className="font-semibold">{monitoringResult.quarantined_expired_units || 0}</span> expired quarantined,{" "}
+                <span className="font-semibold">{monitoringResult.low_stock_alerts_created || 0}</span> low-stock alerts,{" "}
+                <span className="font-semibold">{monitoringResult.predicted_shortage_alerts_created || 0}</span> predicted shortages,{" "}
+                <span className="font-semibold">{monitoringResult.surplus_records_listed || 0}</span> surplus units cataloged,{" "}
+                <span className="font-semibold">{monitoringResult.transfer_recommendations_computed || 0}</span> DSS transfer recommendations generated.
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => setMonitoringResult(null)}
+            className="text-xs font-bold text-emerald-700 hover:text-emerald-900 ml-4"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Surge Risk & Primary Metric Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -276,20 +342,42 @@ export const DemandPredictionPage = () => {
                     </span>
                   </td>
                   <td className="px-4 py-4 text-right">
-                    {item.deficit < -10 ? (
-                      <span className="inline-flex items-center gap-1 font-bold text-rose-600">
-                        <AlertTriangle className="w-3.5 h-3.5" />
-                        Trigger Inter-Bank Transfer
-                      </span>
-                    ) : item.deficit < 0 ? (
-                      <span className="font-semibold text-amber-600">
-                        Monitor Intake Buffer
-                      </span>
-                    ) : (
-                      <span className="font-semibold text-emerald-600">
-                        Surplus Eligible for Sharing
-                      </span>
-                    )}
+                    <div className="flex items-center justify-end gap-2">
+                      <Link
+                        to={`/explainability?group=${encodeURIComponent(item.blood_group)}`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 transition"
+                        title="Explain predictions using TreeSHAP"
+                      >
+                        <HelpCircle className="w-3.5 h-3.5 text-slate-500" />
+                        Explain SHAP
+                      </Link>
+
+                      {item.deficit < -10 ? (
+                        <Link
+                          to="/sharing"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold rounded-lg bg-rose-600 text-white hover:bg-rose-700 transition"
+                        >
+                          <Truck className="w-3.5 h-3.5" />
+                          Transfer Request
+                        </Link>
+                      ) : item.deficit < 0 ? (
+                        <Link
+                          to="/sharing"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-100 text-amber-800 hover:bg-amber-200 transition"
+                        >
+                          <AlertTriangle className="w-3.5 h-3.5" />
+                          Source Stock
+                        </Link>
+                      ) : (
+                        <Link
+                          to="/sharing"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-emerald-100 text-emerald-800 hover:bg-emerald-200 transition"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          Share Surplus
+                        </Link>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}

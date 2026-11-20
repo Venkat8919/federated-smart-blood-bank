@@ -36,7 +36,9 @@ from blood_transfers.views import (
 from notifications.views import SystemAlertViewSet
 from analytics.views import (
     InventoryAuditSummaryViewSet, TransferMetricViewSet, AnalyticsOverviewView,
-    GlobalExplainabilityView, IndividualExplainabilityView, ExplainabilityPlotView
+    GlobalExplainabilityView, IndividualExplainabilityView, ExplainabilityPlotView,
+    DemandPredictionView, FederatedLearningStatusView,
+    InventoryMonitorRunView, InventoryMonitorStatusView
 )
 
 # API Router Registration
@@ -130,6 +132,14 @@ urlpatterns = [
     path("api/v1/analytics/explainability/individual/", IndividualExplainabilityView.as_view(), name="explainability-individual"),
     path("api/v1/analytics/shap-explainability/", IndividualExplainabilityView.as_view(), name="shap-explainability-alias"),
     path("api/v1/analytics/explainability/plots/<str:plot_type>/", ExplainabilityPlotView.as_view(), name="explainability-plot"),
+
+    # ML Demand Prediction & Federated Learning Endpoints
+    path("api/v1/analytics/demand-prediction/", DemandPredictionView.as_view(), name="analytics-demand-prediction"),
+    path("api/v1/analytics/federated-learning/", FederatedLearningStatusView.as_view(), name="analytics-federated-learning"),
+
+    # Automated Inventory Monitoring & Alert Endpoints
+    path("api/v1/analytics/inventory-monitor/run/", InventoryMonitorRunView.as_view(), name="inventory-monitor-run"),
+    path("api/v1/analytics/inventory-monitor/status/", InventoryMonitorStatusView.as_view(), name="inventory-monitor-status"),
 
     # REST Framework Router Endpoints
     path("api/v1/", include(router.urls)),

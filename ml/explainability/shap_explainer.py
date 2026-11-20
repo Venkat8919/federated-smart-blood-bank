@@ -286,7 +286,33 @@ class BloodDemandShapExplainer:
         Retrieves or constructs a realistic feature vector matching the query scenario,
         modifies scenario parameters, and returns the SHAP explanation.
         """
-        blood_group = blood_group.replace(" ", "+")
+        group_map = {
+            "O_POSITIVE": "O+", "O_NEGATIVE": "O-",
+            "A_POSITIVE": "A+", "A_NEGATIVE": "A-",
+            "B_POSITIVE": "B+", "B_NEGATIVE": "B-",
+            "AB_POSITIVE": "AB+", "AB_NEGATIVE": "AB-",
+            "O+": "O+", "O-": "O-",
+            "A+": "A+", "A-": "A-",
+            "B+": "B+", "B-": "B-",
+            "AB+": "AB+", "AB-": "AB-",
+        }
+        blood_group = group_map.get(blood_group, blood_group).replace(" ", "+")
+
+        comp_map = {
+            "PACKED_RED_BLOOD_CELLS": "PRBC",
+            "PRBC": "PRBC",
+            "PLATELET_CONCENTRATE": "PLATELETS",
+            "PLATELETS": "PLATELETS",
+            "PLT": "PLATELETS",
+            "FRESH_FROZEN_PLASMA": "FFP",
+            "FFP": "FFP",
+            "WHOLE_BLOOD": "WHOLE_BLOOD",
+            "WB": "WHOLE_BLOOD",
+            "CRYOPRECIPITATE": "CRYO",
+            "CRYO": "CRYO"
+        }
+        blood_component = comp_map.get(blood_component, blood_component)
+
         bank_names = {
             "BB-METRO-01": "Metro Central Blood Bank",
             "BB-HERITAGE-02": "Heritage Regional Blood Bank",
@@ -297,8 +323,16 @@ class BloodDemandShapExplainer:
         # Find matching row in background test set
         df = self.background_df
         bank_col = f"blood_bank_id_{blood_bank_id}"
+        if bank_col not in df.columns:
+            bank_col = "blood_bank_id_BB-METRO-01"
+
         group_col = f"blood_group_{blood_group}"
+        if group_col not in df.columns:
+            group_col = "blood_group_O+"
+
         comp_col = f"blood_component_{blood_component}"
+        if comp_col not in df.columns:
+            comp_col = "blood_component_PRBC"
 
         filtered = df[
             (df[bank_col] == 1) &

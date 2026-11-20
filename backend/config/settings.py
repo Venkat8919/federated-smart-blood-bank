@@ -4,6 +4,7 @@ Generated with enterprise modular architecture and environment configurations.
 """
 
 import os
+import sys
 from pathlib import Path
 from datetime import timedelta
 from dotenv import load_dotenv
@@ -13,6 +14,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Load environment variables from root directory .env file
 ROOT_DIR = BASE_DIR.parent
+
+# Ensure ROOT_DIR and BASE_DIR are in sys.path for ml and federated imports
+for path_str in [str(BASE_DIR), str(ROOT_DIR)]:
+    if path_str not in sys.path:
+        sys.path.insert(0, path_str)
 ENV_FILE = ROOT_DIR / ".env"
 if ENV_FILE.exists():
     load_dotenv(ENV_FILE)

@@ -84,3 +84,7 @@ class DonationRecord(TimeStampedUUIDModel):
 
     def __str__(self):
         return f"DIN: {self.donation_number} - {self.donor} ({self.volume_ml}mL)"
+
+
+# Model Alias
+Donation = DonationRecord

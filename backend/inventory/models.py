@@ -2,12 +2,32 @@
 Blood Inventory, Component Separation, TTI Screening & Lifecycle Logs
 """
 
+from datetime import datetime, timezone
 from django.db import models
 from django.conf import settings
 from common.models import (
     TimeStampedUUIDModel, BloodGroup, ComponentType,
     UnitStatus, TestResult
 )
+
+
+class BloodType(models.Model):
+    """
+    ABO/Rh Blood Type reference entity with biological compatibility mappings.
+    """
+    group = models.CharField(max_length=20, choices=BloodGroup.choices, unique=True)
+    abo_type = models.CharField(max_length=5, help_text="A, B, AB, or O")
+    rh_factor = models.CharField(max_length=10, help_text="POSITIVE or NEGATIVE")
+    can_donate_prbc_to = models.JSONField(default=list, help_text="Compatible PRBC recipient blood groups.")
+    can_receive_prbc_from = models.JSONField(default=list, help_text="Compatible PRBC donor blood groups.")
+    can_donate_plasma_to = models.JSONField(default=list, help_text="Compatible Plasma/FFP recipient blood groups.")
+    can_receive_plasma_from = models.JSONField(default=list, help_text="Compatible Plasma/FFP donor blood groups.")
+
+    class Meta:
+        ordering = ["group"]
+
+    def __str__(self):
+        return self.get_group_display()
 
 
 class BloodComponentType(models.Model):
@@ -33,9 +53,14 @@ class BloodComponentType(models.Model):
         return f"{self.name} ({self.shelf_life_days}d shelf-life)"
 
 
+# Model Alias
+BloodComponent = BloodComponentType
+
+
 class BloodUnit(TimeStampedUUIDModel):
     """
     An individual physical bag of blood or derived component.
+    Tracked independently with unique barcode and strict lifecycle state machine.
     """
     unit_barcode = models.CharField(
         max_length=64,
@@ -83,8 +108,49 @@ class BloodUnit(TimeStampedUUIDModel):
             models.Index(fields=["expiry_date", "status"]),
         ]
 
+    @property
+    def is_expired(self) -> bool:
+        return self.expiry_date <= datetime.now(timezone.utc)
+
+    @property
+    def is_allocatable(self) -> bool:
+        return self.status == UnitStatus.AVAILABLE and not self.is_expired
+
     def __str__(self):
         return f"{self.unit_barcode} | {self.get_blood_group_display()} {self.component_type.name} [{self.get_status_display()}]"
+
+
+class BloodInventory(TimeStampedUUIDModel):
+    """
+    Real-time inventory levels aggregated per blood bank, blood group, and component.
+    Updated atomically upon unit status transitions for sub-millisecond stock queries.
+    """
+    blood_bank = models.ForeignKey(
+        "hospitals.BloodBank",
+        on_delete=models.CASCADE,
+        related_name="inventory_aggregates"
+    )
+    blood_group = models.CharField(max_length=20, choices=BloodGroup.choices)
+    component_type = models.ForeignKey(
+        BloodComponentType,
+        on_delete=models.PROTECT,
+        related_name="inventory_aggregates"
+    )
+    available_units = models.PositiveIntegerField(default=0)
+    reserved_units = models.PositiveIntegerField(default=0)
+    quarantine_units = models.PositiveIntegerField(default=0)
+    expired_units = models.PositiveIntegerField(default=0)
+    total_units = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        unique_together = ("blood_bank", "blood_group", "component_type")
+        ordering = ["blood_bank", "blood_group", "component_type"]
+        indexes = [
+            models.Index(fields=["blood_bank", "blood_group", "component_type"]),
+        ]
+
+    def __str__(self):
+        return f"{self.blood_bank.name} - {self.get_blood_group_display()} {self.component_type.name}: {self.available_units} Available"
 
 
 class InfectiousTestRecord(TimeStampedUUIDModel):
@@ -137,8 +203,15 @@ class InventoryAuditLog(TimeStampedUUIDModel):
     new_status = models.CharField(max_length=30, choices=UnitStatus.choices)
     reason = models.TextField(blank=True, null=True)
 
+    class Meta:
+        ordering = ["-created_at"]
+
     def __str__(self):
         return f"{self.blood_unit.unit_barcode}: {self.previous_status} -> {self.new_status}"
+
+
+# Model Alias
+AuditLog = InventoryAuditLog
 
 
 class DiscardLog(TimeStampedUUIDModel):

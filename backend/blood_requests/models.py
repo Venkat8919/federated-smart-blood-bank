@@ -107,3 +107,8 @@ class FulfillmentLog(TimeStampedUUIDModel):
 
     def __str__(self):
         return f"Allocated unit {self.blood_unit.unit_barcode} for {self.requisition_item}"
+
+
+# Model Aliases
+BloodRequest = BloodRequisition
+BloodRequestItem = RequisitionItem

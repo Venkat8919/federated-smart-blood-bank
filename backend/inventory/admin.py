@@ -1,18 +1,31 @@
 """
-Admin registration for Inventory, Components, Testing, and Discard Logs
+Admin registration for Inventory, Components, Testing, Real-Time Stock, and Discard Logs
 """
 
 from django.contrib import admin
 from inventory.models import (
-    BloodComponentType, BloodUnit, InfectiousTestRecord,
-    InventoryAuditLog, DiscardLog
+    BloodType, BloodComponentType, BloodUnit, BloodInventory,
+    InfectiousTestRecord, InventoryAuditLog, DiscardLog
 )
+
+
+@admin.register(BloodType)
+class BloodTypeAdmin(admin.ModelAdmin):
+    list_display = ("group", "abo_type", "rh_factor")
+    search_fields = ("group",)
 
 
 @admin.register(BloodComponentType)
 class BloodComponentTypeAdmin(admin.ModelAdmin):
     list_display = ("code", "name", "shelf_life_days", "storage_temp_min", "storage_temp_max", "requires_agitation")
     list_filter = ("requires_agitation",)
+
+
+@admin.register(BloodInventory)
+class BloodInventoryAdmin(admin.ModelAdmin):
+    list_display = ("blood_bank", "blood_group", "component_type", "available_units", "reserved_units", "quarantine_units", "total_units")
+    list_filter = ("blood_bank", "blood_group", "component_type")
+    readonly_fields = ("created_at", "updated_at")
 
 
 class InfectiousTestRecordInline(admin.StackedInline):
@@ -40,6 +53,14 @@ class InfectiousTestRecordAdmin(admin.ModelAdmin):
     list_display = ("blood_unit", "overall_safe", "hiv_test", "hbsag_test", "hcv_test", "syphilis_test", "malaria_test", "tested_by")
     list_filter = ("overall_safe", "hiv_test", "hbsag_test")
     search_fields = ("blood_unit__unit_barcode", "tested_by__username")
+
+
+@admin.register(InventoryAuditLog)
+class InventoryAuditLogAdmin(admin.ModelAdmin):
+    list_display = ("blood_unit", "action", "previous_status", "new_status", "performed_by", "created_at")
+    list_filter = ("new_status", "action", "created_at")
+    search_fields = ("blood_unit__unit_barcode", "performed_by__username")
+    readonly_fields = ("created_at", "updated_at")
 
 
 @admin.register(DiscardLog)

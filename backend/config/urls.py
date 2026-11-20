@@ -24,8 +24,9 @@ from hospitals.views import BloodBankViewSet, HospitalViewSet, StorageUnitViewSe
 from donors.views import DonorViewSet, HealthScreeningViewSet
 from donations.views import DonationCampViewSet, DonationRecordViewSet
 from inventory.views import (
-    BloodComponentTypeViewSet, BloodUnitViewSet,
-    InfectiousTestRecordViewSet, DiscardLogViewSet
+    BloodTypeViewSet, BloodComponentTypeViewSet, BloodUnitViewSet,
+    BloodInventoryViewSet, InfectiousTestRecordViewSet,
+    InventoryAuditLogViewSet, DiscardLogViewSet
 )
 from blood_requests.views import BloodRequisitionViewSet, RequisitionItemViewSet
 from blood_transfers.views import (
@@ -47,9 +48,12 @@ router.register(r"donors", DonorViewSet, basename="donors")
 router.register(r"screenings", HealthScreeningViewSet, basename="screenings")
 router.register(r"camps", DonationCampViewSet, basename="camps")
 router.register(r"donations", DonationRecordViewSet, basename="donations")
+router.register(r"blood-types", BloodTypeViewSet, basename="blood-types")
 router.register(r"components", BloodComponentTypeViewSet, basename="components")
 router.register(r"inventory", BloodUnitViewSet, basename="inventory")
+router.register(r"blood-inventory", BloodInventoryViewSet, basename="blood-inventory")
 router.register(r"tti-tests", InfectiousTestRecordViewSet, basename="tti-tests")
+router.register(r"audit-logs", InventoryAuditLogViewSet, basename="audit-logs")
 router.register(r"discards", DiscardLogViewSet, basename="discards")
 router.register(r"requisitions", BloodRequisitionViewSet, basename="requisitions")
 router.register(r"requisition-items", RequisitionItemViewSet, basename="requisition-items")

@@ -1,12 +1,20 @@
 """
-Serializers for User authentication and profiles.
+Comprehensive Authentication & User Serializers
+Includes Registration, Login, Profile, Password Change, Reset, and Role Assignment.
 """
 
 from rest_framework import serializers
+from django.contrib.auth import authenticate
+from django.contrib.auth.password_validation import validate_password
 from users.models import CustomUser, UserRoleAudit
+from hospitals.models import BloodBank, Hospital
+from common.models import UserRole
 
 
 class UserSerializer(serializers.ModelSerializer):
+    """
+    Standard serialized representation of a user profile.
+    """
     role_display = serializers.CharField(source="get_role_display", read_only=True)
     blood_bank_name = serializers.CharField(source="blood_bank.name", read_only=True)
     hospital_name = serializers.CharField(source="hospital.name", read_only=True)
@@ -19,25 +27,222 @@ class UserSerializer(serializers.ModelSerializer):
             "hospital", "hospital_name", "phone_number", "is_verified",
             "is_active", "date_joined"
         ]
-        read_only_fields = ["id", "date_joined", "is_verified"]
+        read_only_fields = ["id", "date_joined", "is_verified", "role", "blood_bank", "hospital"]
 
 
 class UserRegistrationSerializer(serializers.ModelSerializer):
+    """
+    Serializer for registering a new user.
+    Enforces password rules and role assignment security.
+    """
     password = serializers.CharField(write_only=True, min_length=8)
+    password_confirm = serializers.CharField(write_only=True, required=False)
 
     class Meta:
         model = CustomUser
         fields = [
-            "username", "email", "password", "first_name",
-            "last_name", "role", "phone_number", "blood_bank", "hospital"
+            "id", "username", "email", "password", "password_confirm",
+            "first_name", "last_name", "role", "phone_number",
+            "blood_bank", "hospital"
         ]
+        read_only_fields = ["id"]
+
+    def validate_email(self, value):
+        if CustomUser.objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError("A user with this email address already exists.")
+        return value.lower()
+
+    def validate_username(self, value):
+        if CustomUser.objects.filter(username__iexact=value).exists():
+            raise serializers.ValidationError("This username is already taken.")
+        return value
+
+    def validate(self, attrs):
+        password = attrs.get("password")
+        password_confirm = attrs.get("password_confirm")
+        if password_confirm and password != password_confirm:
+            raise serializers.ValidationError({"password_confirm": "Passwords do not match."})
+
+        request = self.context.get("request")
+        requested_role = attrs.get("role", UserRole.DONOR)
+
+        # Public self-registration cannot claim System Admin or Bank Admin
+        is_admin_request = (
+            request and request.user and request.user.is_authenticated and
+            (request.user.role in [UserRole.SYSTEM_ADMIN, UserRole.SUPER_ADMIN] or request.user.is_superuser)
+        )
+
+        if not is_admin_request and requested_role in [UserRole.SYSTEM_ADMIN, UserRole.SUPER_ADMIN, UserRole.BANK_ADMIN]:
+            raise serializers.ValidationError({
+                "role": "Administrative roles cannot be self-assigned. Contact a System Administrator."
+            })
+
+        return attrs
 
     def create(self, validated_data):
         from users.services import UserService
+        validated_data.pop("password_confirm", None)
         return UserService.register_user(**validated_data)
 
 
+class LoginSerializer(serializers.Serializer):
+    """
+    Validates user credentials (username or email + password).
+    """
+    username = serializers.CharField(required=True)
+    password = serializers.CharField(write_only=True, required=True)
+
+    def validate(self, attrs):
+        username_or_email = attrs.get("username")
+        password = attrs.get("password")
+
+        user = None
+        # Check if username_or_email is an email
+        if "@" in username_or_email:
+            try:
+                user_obj = CustomUser.objects.get(email__iexact=username_or_email)
+                user = authenticate(username=user_obj.username, password=password)
+            except CustomUser.DoesNotExist:
+                user = None
+        else:
+            user = authenticate(username=username_or_email, password=password)
+
+        if not user:
+            raise serializers.ValidationError("Invalid credentials. Please verify your username/email and password.")
+
+        if not user.is_active:
+            raise serializers.ValidationError("This account has been disabled. Please contact the administrator.")
+
+        attrs["user"] = user
+        return attrs
+
+
+class ProfileUpdateSerializer(serializers.ModelSerializer):
+    """
+    Allows user to update editable personal details.
+    """
+    class Meta:
+        model = CustomUser
+        fields = ["first_name", "last_name", "phone_number", "email"]
+
+    def validate_email(self, value):
+        user = self.instance
+        if CustomUser.objects.filter(email__iexact=value).exclude(id=user.id).exists():
+            raise serializers.ValidationError("This email is already in use by another account.")
+        return value.lower()
+
+
+class PasswordChangeSerializer(serializers.Serializer):
+    """
+    Allows authenticated users to change their password with validation.
+    """
+    old_password = serializers.CharField(write_only=True, required=True)
+    new_password = serializers.CharField(write_only=True, min_length=8, required=True)
+    confirm_password = serializers.CharField(write_only=True, required=True)
+
+    def validate_old_password(self, value):
+        user = self.context["request"].user
+        if not user.check_password(value):
+            raise serializers.ValidationError("The old password entered is incorrect.")
+        return value
+
+    def validate(self, attrs):
+        if attrs["new_password"] != attrs["confirm_password"]:
+            raise serializers.ValidationError({"confirm_password": "New passwords do not match."})
+        if attrs["old_password"] == attrs["new_password"]:
+            raise serializers.ValidationError({"new_password": "New password cannot be the same as the old password."})
+        return attrs
+
+
+class PasswordResetRequestSerializer(serializers.Serializer):
+    """
+    Initiates password reset by email.
+    """
+    email = serializers.EmailField(required=True)
+
+    def validate_email(self, value):
+        if not CustomUser.objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError("No account is associated with this email address.")
+        return value.lower()
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    """
+    Completes password reset using cryptographic token.
+    """
+    uidb64 = serializers.CharField(required=True)
+    token = serializers.CharField(required=True)
+    new_password = serializers.CharField(write_only=True, min_length=8, required=True)
+    confirm_password = serializers.CharField(write_only=True, required=True)
+
+    def validate(self, attrs):
+        if attrs["new_password"] != attrs["confirm_password"]:
+            raise serializers.ValidationError({"confirm_password": "Passwords do not match."})
+        return attrs
+
+
+class RoleAssignmentSerializer(serializers.Serializer):
+    """
+    Validates role changes and privilege escalation restrictions.
+    """
+    role = serializers.ChoiceField(choices=UserRole.choices)
+    reason = serializers.CharField(required=False, allow_blank=True, default="")
+
+    def validate_role(self, value):
+        request = self.context.get("request")
+        caller = request.user
+
+        is_system_admin = (
+            caller.role in [UserRole.SYSTEM_ADMIN, UserRole.SUPER_ADMIN] or caller.is_superuser
+        )
+
+        if not is_system_admin:
+            # Bank Administrator can only assign BANK_STAFF
+            if caller.role == UserRole.BANK_ADMIN:
+                if value not in [UserRole.BANK_STAFF, UserRole.LAB_TECH]:
+                    raise serializers.ValidationError(
+                        "Blood Bank Administrators may only assign the 'Blood Bank Staff' role."
+                    )
+            else:
+                raise serializers.ValidationError("You do not have permission to modify roles.")
+
+        return value
+
+
+class FacilityAssociationSerializer(serializers.Serializer):
+    """
+    Associates a user with a blood bank or hospital.
+    """
+    blood_bank_id = serializers.UUIDField(required=False, allow_null=True)
+    hospital_id = serializers.UUIDField(required=False, allow_null=True)
+
+    def validate(self, attrs):
+        bb_id = attrs.get("blood_bank_id")
+        hosp_id = attrs.get("hospital_id")
+
+        if bb_id:
+            try:
+                attrs["blood_bank"] = BloodBank.objects.get(id=bb_id)
+            except BloodBank.DoesNotExist:
+                raise serializers.ValidationError({"blood_bank_id": "Specified blood bank does not exist."})
+        else:
+            attrs["blood_bank"] = None
+
+        if hosp_id:
+            try:
+                attrs["hospital"] = Hospital.objects.get(id=hosp_id)
+            except Hospital.DoesNotExist:
+                raise serializers.ValidationError({"hospital_id": "Specified hospital does not exist."})
+        else:
+            attrs["hospital"] = None
+
+        return attrs
+
+
 class UserRoleAuditSerializer(serializers.ModelSerializer):
+    user_username = serializers.CharField(source="user.username", read_only=True)
+    assigned_by_username = serializers.CharField(source="assigned_by.username", read_only=True)
+
     class Meta:
         model = UserRoleAudit
         fields = "__all__"

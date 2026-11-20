@@ -79,11 +79,15 @@ class TransferStatus(models.TextChoices):
 
 
 class UserRole(models.TextChoices):
+    SYSTEM_ADMIN = "SYSTEM_ADMIN", "System Administrator"
+    BANK_ADMIN = "BANK_ADMIN", "Blood Bank Administrator"
+    HOSPITAL_STAFF = "HOSPITAL_STAFF", "Hospital Staff"
+    BANK_STAFF = "BANK_STAFF", "Blood Bank Staff"
+    DONOR = "DONOR", "Registered Blood Donor"
+    # Legacy backward-compatibility values
     SUPER_ADMIN = "SUPER_ADMIN", "Super Administrator / Regulator"
-    BANK_ADMIN = "BANK_ADMIN", "Blood Bank Medical Officer / Admin"
     LAB_TECH = "LAB_TECH", "Laboratory Technician"
     HOSPITAL_USER = "HOSPITAL_USER", "Hospital Requisition Staff"
-    DONOR = "DONOR", "Registered Blood Donor"
 
 
 class AlertSeverity(models.TextChoices):

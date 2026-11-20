@@ -14,8 +14,12 @@ from rest_framework_simplejwt.views import (
     TokenRefreshView,
 )
 
-# Domain ViewSet imports
-from users.views import UserViewSet, UserRoleAuditViewSet
+# Domain ViewSet & Auth View imports
+from users.views import (
+    UserViewSet, UserRoleAuditViewSet,
+    RegisterView, LoginView, LogoutView, ProfileView,
+    PasswordChangeView, PasswordResetRequestView, PasswordResetConfirmView
+)
 from hospitals.views import BloodBankViewSet, HospitalViewSet, StorageUnitViewSet
 from donors.views import DonorViewSet, HealthScreeningViewSet
 from donations.views import DonationCampViewSet, DonationRecordViewSet
@@ -98,8 +102,16 @@ urlpatterns = [
     # Health Check
     path("api/v1/health/", health_check, name="api-health"),
 
-    # JWT Authentication Endpoints
-    path("api/v1/auth/token/", TokenObtainPairView.as_view(), name="token_obtain_pair"),
+    # Authentication & Profile APIs
+    path("api/v1/auth/register/", RegisterView.as_view(), name="auth-register"),
+    path("api/v1/auth/login/", LoginView.as_view(), name="auth-login"),
+    path("api/v1/auth/logout/", LogoutView.as_view(), name="auth-logout"),
+    path("api/v1/auth/profile/", ProfileView.as_view(), name="auth-profile"),
+    path("api/v1/auth/password-change/", PasswordChangeView.as_view(), name="auth-password-change"),
+    path("api/v1/auth/password-reset/", PasswordResetRequestView.as_view(), name="auth-password-reset-request"),
+    path("api/v1/auth/password-reset-confirm/", PasswordResetConfirmView.as_view(), name="auth-password-reset-confirm"),
+
+    # JWT Token Refresh Endpoint
     path("api/v1/auth/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
 
     # Analytics Overview Custom View

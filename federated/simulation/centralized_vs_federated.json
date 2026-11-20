@@ -1,0 +1,48 @@
+{
+  "models": {
+    "Centralized LSTM": {
+      "paradigm": "Centralized",
+      "mae": 1.36,
+      "rmse": 2.526,
+      "wape_percent": 37.58,
+      "privacy_guarantee": "None (Raw data pooled centrally)",
+      "data_transferred_mb": 36.9
+    },
+    "Centralized GRU": {
+      "paradigm": "Centralized",
+      "mae": 1.275,
+      "rmse": 2.452,
+      "wape_percent": 35.22,
+      "privacy_guarantee": "None (Raw data pooled centrally)",
+      "data_transferred_mb": 36.9
+    },
+    "Centralized XGBoost": {
+      "paradigm": "Centralized",
+      "mae": 1.294,
+      "rmse": 2.519,
+      "wape_percent": 35.76,
+      "privacy_guarantee": "None (Raw data pooled centrally)",
+      "data_transferred_mb": 36.9
+    },
+    "Federated LSTM (FedAvg)": {
+      "paradigm": "Federated (Distributed)",
+      "mae": 1.508,
+      "rmse": 3.089,
+      "wape_percent": 41.67,
+      "privacy_guarantee": "Strict (Local training, zero raw record transmission)",
+      "data_transferred_mb": 15.74
+    }
+  },
+  "federated_parameters": {
+    "num_rounds": 10,
+    "participating_clients": [
+      "BB-METRO-01",
+      "BB-HERITAGE-02",
+      "BB-APEX-03"
+    ],
+    "total_communication_mb": 15.74,
+    "final_mae": 1.508,
+    "final_rmse": 3.089,
+    "final_wape_percent": 41.67
+  }
+}

@@ -68,6 +68,9 @@ ml/data/raw/*
 ml/data/processed/*
 !ml/data/processed/.gitkeep
 !ml/data/processed/metadata.json
+ml/data/federated_clients/*
+!ml/data/federated_clients/.gitkeep
+!ml/data/federated_clients/partition_metadata.json
 *.pt
 *.pth
 *.onnx

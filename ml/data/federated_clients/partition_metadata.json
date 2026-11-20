@@ -1,0 +1,68 @@
+{
+  "BB-METRO-01": {
+    "blood_bank_id": "BB-METRO-01",
+    "blood_bank_name": "Metro Central Blood Bank",
+    "directory": "ml/data/federated_clients\\BB-METRO-01",
+    "splits": {
+      "train": {
+        "num_rows": 31640,
+        "file_path": "ml/data/federated_clients\\BB-METRO-01\\train.csv",
+        "file_size_bytes": 28652398
+      },
+      "val": {
+        "num_rows": 6120,
+        "file_path": "ml/data/federated_clients\\BB-METRO-01\\val.csv",
+        "file_size_bytes": 5548561
+      },
+      "test": {
+        "num_rows": 3240,
+        "file_path": "ml/data/federated_clients\\BB-METRO-01\\test.csv",
+        "file_size_bytes": 2930916
+      }
+    }
+  },
+  "BB-HERITAGE-02": {
+    "blood_bank_id": "BB-HERITAGE-02",
+    "blood_bank_name": "Heritage Regional Blood Bank",
+    "directory": "ml/data/federated_clients\\BB-HERITAGE-02",
+    "splits": {
+      "train": {
+        "num_rows": 31640,
+        "file_path": "ml/data/federated_clients\\BB-HERITAGE-02\\train.csv",
+        "file_size_bytes": 28927307
+      },
+      "val": {
+        "num_rows": 6120,
+        "file_path": "ml/data/federated_clients\\BB-HERITAGE-02\\val.csv",
+        "file_size_bytes": 5602447
+      },
+      "test": {
+        "num_rows": 3240,
+        "file_path": "ml/data/federated_clients\\BB-HERITAGE-02\\test.csv",
+        "file_size_bytes": 2959651
+      }
+    }
+  },
+  "BB-APEX-03": {
+    "blood_bank_id": "BB-APEX-03",
+    "blood_bank_name": "Apex Regional Transfusion Center",
+    "directory": "ml/data/federated_clients\\BB-APEX-03",
+    "splits": {
+      "train": {
+        "num_rows": 31640,
+        "file_path": "ml/data/federated_clients\\BB-APEX-03\\train.csv",
+        "file_size_bytes": 29082268
+      },
+      "val": {
+        "num_rows": 6120,
+        "file_path": "ml/data/federated_clients\\BB-APEX-03\\val.csv",
+        "file_size_bytes": 5632224
+      },
+      "test": {
+        "num_rows": 3240,
+        "file_path": "ml/data/federated_clients\\BB-APEX-03\\test.csv",
+        "file_size_bytes": 2973249
+      }
+    }
+  }
+}

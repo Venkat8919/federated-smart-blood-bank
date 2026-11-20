@@ -1,0 +1,26 @@
+{
+  "sequence_length": 30,
+  "horizon_days": 7,
+  "feature_count": 62,
+  "models": {
+    "lstm": {
+      "weights": "lstm_model.pt",
+      "hidden_dim": 64,
+      "layers": 2
+    },
+    "gru": {
+      "weights": "gru_model.pt",
+      "hidden_dim": 48,
+      "layers": 2
+    },
+    "xgboost": {
+      "weights": "xgboost_model.pkl",
+      "n_estimators": 150,
+      "max_depth": 5
+    }
+  },
+  "target_scaler": {
+    "mean": 3.6224926253687317,
+    "std": 7.749817350487492
+  }
+}

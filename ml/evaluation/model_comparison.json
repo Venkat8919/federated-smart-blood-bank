@@ -1,0 +1,140 @@
+{
+  "LSTM (PyTorch)": {
+    "mae": 1.36,
+    "rmse": 2.526,
+    "wape_percent": 37.58,
+    "horizon_days": 7,
+    "sample_count": 5400,
+    "per_step_metrics": {
+      "day_1": {
+        "mae": 1.33,
+        "rmse": 2.384,
+        "wape": 36.9
+      },
+      "day_2": {
+        "mae": 1.405,
+        "rmse": 2.449,
+        "wape": 39.67
+      },
+      "day_3": {
+        "mae": 1.4,
+        "rmse": 2.48,
+        "wape": 39.41
+      },
+      "day_4": {
+        "mae": 1.337,
+        "rmse": 2.406,
+        "wape": 37.01
+      },
+      "day_5": {
+        "mae": 1.344,
+        "rmse": 2.629,
+        "wape": 36.46
+      },
+      "day_6": {
+        "mae": 1.369,
+        "rmse": 2.66,
+        "wape": 37.17
+      },
+      "day_7": {
+        "mae": 1.334,
+        "rmse": 2.659,
+        "wape": 36.54
+      }
+    },
+    "train_time_sec": 218.99,
+    "parameters": 68775
+  },
+  "GRU (PyTorch)": {
+    "mae": 1.275,
+    "rmse": 2.452,
+    "wape_percent": 35.22,
+    "horizon_days": 7,
+    "sample_count": 5400,
+    "per_step_metrics": {
+      "day_1": {
+        "mae": 1.271,
+        "rmse": 2.327,
+        "wape": 35.26
+      },
+      "day_2": {
+        "mae": 1.259,
+        "rmse": 2.331,
+        "wape": 35.54
+      },
+      "day_3": {
+        "mae": 1.259,
+        "rmse": 2.343,
+        "wape": 35.45
+      },
+      "day_4": {
+        "mae": 1.274,
+        "rmse": 2.355,
+        "wape": 35.29
+      },
+      "day_5": {
+        "mae": 1.291,
+        "rmse": 2.591,
+        "wape": 35.01
+      },
+      "day_6": {
+        "mae": 1.288,
+        "rmse": 2.595,
+        "wape": 34.96
+      },
+      "day_7": {
+        "mae": 1.282,
+        "rmse": 2.601,
+        "wape": 35.09
+      }
+    },
+    "train_time_sec": 328.5,
+    "parameters": 31591
+  },
+  "XGBoost Baseline": {
+    "mae": 1.294,
+    "rmse": 2.519,
+    "wape_percent": 35.76,
+    "horizon_days": 7,
+    "sample_count": 5400,
+    "per_step_metrics": {
+      "day_1": {
+        "mae": 1.301,
+        "rmse": 2.436,
+        "wape": 36.1
+      },
+      "day_2": {
+        "mae": 1.266,
+        "rmse": 2.405,
+        "wape": 35.74
+      },
+      "day_3": {
+        "mae": 1.283,
+        "rmse": 2.416,
+        "wape": 36.11
+      },
+      "day_4": {
+        "mae": 1.282,
+        "rmse": 2.411,
+        "wape": 35.51
+      },
+      "day_5": {
+        "mae": 1.306,
+        "rmse": 2.642,
+        "wape": 35.42
+      },
+      "day_6": {
+        "mae": 1.321,
+        "rmse": 2.668,
+        "wape": 35.86
+      },
+      "day_7": {
+        "mae": 1.3,
+        "rmse": 2.633,
+        "wape": 35.61
+      }
+    },
+    "train_time_sec": 4.03,
+    "parameters": "Tree-Ensemble (150 estimators)"
+  }
+}

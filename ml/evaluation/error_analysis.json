@@ -1,0 +1,248 @@
+{
+  "by_facility": {
+    "BB-METRO-01": {
+      "mean_actual_demand": 5.32,
+      "GRU": {
+        "mae": 1.575,
+        "wape": 29.61
+      },
+      "LSTM": {
+        "mae": 1.654,
+        "wape": 31.08
+      },
+      "XGBoost": {
+        "mae": 1.611,
+        "wape": 30.28
+      }
+    },
+    "BB-HERITAGE-02": {
+      "mean_actual_demand": 2.83,
+      "GRU": {
+        "mae": 1.128,
+        "wape": 39.89
+      },
+      "LSTM": {
+        "mae": 1.211,
+        "wape": 42.81
+      },
+      "XGBoost": {
+        "mae": 1.132,
+        "wape": 40.01
+      }
+    },
+    "BB-APEX-03": {
+      "mean_actual_demand": 2.71,
+      "GRU": {
+        "mae": 1.121,
+        "wape": 41.39
+      },
+      "LSTM": {
+        "mae": 1.215,
+        "wape": 44.88
+      },
+      "XGBoost": {
+        "mae": 1.14,
+        "wape": 42.11
+      }
+    }
+  },
+  "by_blood_group": {
+    "O+": {
+      "mean_actual_demand": 10.39,
+      "GRU": {
+        "mae": 2.619,
+        "wape": 25.21
+      },
+      "LSTM": {
+        "mae": 2.667,
+        "wape": 25.68
+      },
+      "XGBoost": {
+        "mae": 2.665,
+        "wape": 25.65
+      }
+    },
+    "O-": {
+      "mean_actual_demand": 0.72,
+      "GRU": {
+        "mae": 0.692,
+        "wape": 95.89
+      },
+      "LSTM": {
+        "mae": 0.788,
+        "wape": 109.27
+      },
+      "XGBoost": {
+        "mae": 0.676,
+        "wape": 93.67
+      }
+    },
+    "A+": {
+      "mean_actual_demand": 5.86,
+      "GRU": {
+        "mae": 1.836,
+        "wape": 31.3
+      },
+      "LSTM": {
+        "mae": 1.887,
+        "wape": 32.17
+      },
+      "XGBoost": {
+        "mae": 1.864,
+        "wape": 31.78
+      }
+    },
+    "A-": {
+      "mean_actual_demand": 0.45,
+      "GRU": {
+        "mae": 0.581,
+        "wape": 129.16
+      },
+      "LSTM": {
+        "mae": 0.707,
+        "wape": 157.17
+      },
+      "XGBoost": {
+        "mae": 0.575,
+        "wape": 127.74
+      }
+    },
+    "B+": {
+      "mean_actual_demand": 8.74,
+      "GRU": {
+        "mae": 2.267,
+        "wape": 25.95
+      },
+      "LSTM": {
+        "mae": 2.324,
+        "wape": 26.6
+      },
+      "XGBoost": {
+        "mae": 2.404,
+        "wape": 27.51
+      }
+    },
+    "B-": {
+      "mean_actual_demand": 0.58,
+      "GRU": {
+        "mae": 0.631,
+        "wape": 109.17
+      },
+      "LSTM": {
+        "mae": 0.731,
+        "wape": 126.44
+      },
+      "XGBoost": {
+        "mae": 0.615,
+        "wape": 106.35
+      }
+    },
+    "AB+": {
+      "mean_actual_demand": 1.76,
+      "GRU": {
+        "mae": 0.979,
+        "wape": 55.79
+      },
+      "LSTM": {
+        "mae": 1.059,
+        "wape": 60.33
+      },
+      "XGBoost": {
+        "mae": 0.988,
+        "wape": 56.29
+      }
+    },
+    "AB-": {
+      "mean_actual_demand": 0.46,
+      "GRU": {
+        "mae": 0.593,
+        "wape": 129.78
+      },
+      "LSTM": {
+        "mae": 0.716,
+        "wape": 156.7
+      },
+      "XGBoost": {
+        "mae": 0.569,
+        "wape": 124.56
+      }
+    }
+  },
+  "by_blood_component": {
+    "PRBC": {
+      "mean_actual_demand": 9.16,
+      "GRU": {
+        "mae": 2.147,
+        "wape": 23.44
+      },
+      "LSTM": {
+        "mae": 2.218,
+        "wape": 24.22
+      },
+      "XGBoost": {
+        "mae": 2.24,
+        "wape": 24.46
+      }
+    },
+    "PLATELETS": {
+      "mean_actual_demand": 3.41,
+      "GRU": {
+        "mae": 1.335,
+        "wape": 39.19
+      },
+      "LSTM": {
+        "mae": 1.422,
+        "wape": 41.72
+      },
+      "XGBoost": {
+        "mae": 1.35,
+        "wape": 39.63
+      }
+    },
+    "FFP": {
+      "mean_actual_demand": 3.45,
+      "GRU": {
+        "mae": 1.309,
+        "wape": 37.89
+      },
+      "LSTM": {
+        "mae": 1.383,
+        "wape": 40.02
+      },
+      "XGBoost": {
+        "mae": 1.311,
+        "wape": 37.94
+      }
+    },
+    "WHOLE_BLOOD": {
+      "mean_actual_demand": 1.36,
+      "GRU": {
+        "mae": 0.874,
+        "wape": 64.39
+      },
+      "LSTM": {
+        "mae": 0.963,
+        "wape": 70.89
+      },
+      "XGBoost": {
+        "mae": 0.869,
+        "wape": 63.95
+      }
+    },
+    "CRYO": {
+      "mean_actual_demand": 0.72,
+      "GRU": {
+        "mae": 0.709,
+        "wape": 98.7
+      },
+      "LSTM": {
+        "mae": 0.815,
+        "wape": 113.49
+      },
+      "XGBoost": {
+        "mae": 0.702,
+        "wape": 97.73
+      }
+    }
+  }
+}

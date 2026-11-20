@@ -1,30 +1,110 @@
 """
-URL configuration for Federated Smart Blood Bank.
+Central URL routing configuration for Federated Smart Blood Bank.
 """
 
+from datetime import datetime, timezone
 from django.contrib import admin
 from django.urls import path, include
 from django.http import JsonResponse
+from django.db import connection
 from django.conf import settings
-from datetime import datetime, timezone
+from rest_framework.routers import DefaultRouter
+from rest_framework_simplejwt.views import (
+    TokenObtainPairView,
+    TokenRefreshView,
+)
+
+# Domain ViewSet imports
+from users.views import UserViewSet, UserRoleAuditViewSet
+from hospitals.views import BloodBankViewSet, HospitalViewSet, StorageUnitViewSet
+from donors.views import DonorViewSet, HealthScreeningViewSet
+from donations.views import DonationCampViewSet, DonationRecordViewSet
+from inventory.views import (
+    BloodComponentTypeViewSet, BloodUnitViewSet,
+    InfectiousTestRecordViewSet, DiscardLogViewSet
+)
+from blood_requests.views import BloodRequisitionViewSet, RequisitionItemViewSet
+from blood_transfers.views import (
+    SurplusListingViewSet, TransferRequestViewSet, TransferDispatchViewSet
+)
+from notifications.views import SystemAlertViewSet
+from analytics.views import (
+    InventoryAuditSummaryViewSet, TransferMetricViewSet, AnalyticsOverviewView
+)
+
+# API Router Registration
+router = DefaultRouter()
+router.register(r"users", UserViewSet, basename="users")
+router.register(r"user-role-audits", UserRoleAuditViewSet, basename="user-role-audits")
+router.register(r"blood-banks", BloodBankViewSet, basename="blood-banks")
+router.register(r"hospitals", HospitalViewSet, basename="hospitals")
+router.register(r"storage-units", StorageUnitViewSet, basename="storage-units")
+router.register(r"donors", DonorViewSet, basename="donors")
+router.register(r"screenings", HealthScreeningViewSet, basename="screenings")
+router.register(r"camps", DonationCampViewSet, basename="camps")
+router.register(r"donations", DonationRecordViewSet, basename="donations")
+router.register(r"components", BloodComponentTypeViewSet, basename="components")
+router.register(r"inventory", BloodUnitViewSet, basename="inventory")
+router.register(r"tti-tests", InfectiousTestRecordViewSet, basename="tti-tests")
+router.register(r"discards", DiscardLogViewSet, basename="discards")
+router.register(r"requisitions", BloodRequisitionViewSet, basename="requisitions")
+router.register(r"requisition-items", RequisitionItemViewSet, basename="requisition-items")
+router.register(r"surplus", SurplusListingViewSet, basename="surplus")
+router.register(r"transfers", TransferRequestViewSet, basename="transfers")
+router.register(r"dispatches", TransferDispatchViewSet, basename="dispatches")
+router.register(r"alerts", SystemAlertViewSet, basename="alerts")
+router.register(r"analytics/daily", InventoryAuditSummaryViewSet, basename="analytics-daily")
+router.register(r"analytics/metrics", TransferMetricViewSet, basename="analytics-metrics")
+
 
 def health_check(request):
     """
-    Basic initialization health check endpoint.
-    Reports API status and configured database engine.
+    Comprehensive initialization and operational health check endpoint.
+    Performs active database ping and reports engine status.
     """
+    db_healthy = False
     db_engine = settings.DATABASES["default"]["ENGINE"].split(".")[-1]
+    error_msg = None
+
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1;")
+            row = cursor.fetchone()
+            if row and row[0] == 1:
+                db_healthy = True
+    except Exception as e:
+        error_msg = str(e)
+
+    status_code = 200 if db_healthy else 503
     return JsonResponse({
-        "status": "online",
+        "status": "online" if db_healthy else "degraded",
         "service": "Federated Smart Blood Bank API",
         "version": "1.0.0",
-        "database_backend": db_engine,
+        "database": {
+            "backend": db_engine,
+            "connected": db_healthy,
+            "error": error_msg,
+        },
         "debug_mode": settings.DEBUG,
         "timestamp": datetime.now(timezone.utc).isoformat(),
-        "message": "Django API Online & Initialized"
-    })
+        "message": "Django API & PostgreSQL Healthy" if db_healthy else "Database Connection Error"
+    }, status=status_code)
+
 
 urlpatterns = [
+    # Admin Interface
     path("admin/", admin.site.urls),
+
+    # Health Check
     path("api/v1/health/", health_check, name="api-health"),
+
+    # JWT Authentication Endpoints
+    path("api/v1/auth/token/", TokenObtainPairView.as_view(), name="token_obtain_pair"),
+    path("api/v1/auth/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
+
+    # Analytics Overview Custom View
+    path("api/v1/analytics/overview/", AnalyticsOverviewView.as_view(), name="analytics-overview"),
+
+    # REST Framework Router Endpoints
+    path("api/v1/", include(router.urls)),
 ]

@@ -405,7 +405,7 @@ class CoreBloodBankManagementTestCase(TestCase):
         # PRBC shelf life is 42 days -> expiry should be approximately col_date + 42 days
         expiry_dt = datetime.fromisoformat(unit_data["expiry_date"].replace("Z", "+00:00"))
         expected_expiry = col_date + timedelta(days=42)
-        self.assertEqual(expiry_dt.date(), expected_expiry.date())
+        self.assertAlmostEqual(expiry_dt.timestamp(), expected_expiry.timestamp(), delta=120)
 
         # Test filter by status=QUARANTINE
         filter_resp = self.client.get(

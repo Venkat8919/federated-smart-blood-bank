@@ -30,7 +30,8 @@ from inventory.views import (
 )
 from blood_requests.views import BloodRequisitionViewSet, RequisitionItemViewSet
 from blood_transfers.views import (
-    SurplusListingViewSet, TransferRequestViewSet, TransferDispatchViewSet
+    SurplusListingViewSet, TransferRequestViewSet, TransferDispatchViewSet,
+    ShortageReportViewSet, BloodBankLocationViewSet
 )
 from notifications.views import SystemAlertViewSet
 from analytics.views import (
@@ -42,6 +43,7 @@ router = DefaultRouter()
 router.register(r"users", UserViewSet, basename="users")
 router.register(r"user-role-audits", UserRoleAuditViewSet, basename="user-role-audits")
 router.register(r"blood-banks", BloodBankViewSet, basename="blood-banks")
+router.register(r"bank-locations", BloodBankLocationViewSet, basename="bank-locations")
 router.register(r"hospitals", HospitalViewSet, basename="hospitals")
 router.register(r"storage-units", StorageUnitViewSet, basename="storage-units")
 router.register(r"donors", DonorViewSet, basename="donors")
@@ -57,6 +59,7 @@ router.register(r"audit-logs", InventoryAuditLogViewSet, basename="audit-logs")
 router.register(r"discards", DiscardLogViewSet, basename="discards")
 router.register(r"requisitions", BloodRequisitionViewSet, basename="requisitions")
 router.register(r"requisition-items", RequisitionItemViewSet, basename="requisition-items")
+router.register(r"shortages", ShortageReportViewSet, basename="shortages")
 router.register(r"surplus", SurplusListingViewSet, basename="surplus")
 router.register(r"transfers", TransferRequestViewSet, basename="transfers")
 router.register(r"dispatches", TransferDispatchViewSet, basename="dispatches")

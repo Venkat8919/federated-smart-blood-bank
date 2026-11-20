@@ -35,7 +35,8 @@ from blood_transfers.views import (
 )
 from notifications.views import SystemAlertViewSet
 from analytics.views import (
-    InventoryAuditSummaryViewSet, TransferMetricViewSet, AnalyticsOverviewView
+    InventoryAuditSummaryViewSet, TransferMetricViewSet, AnalyticsOverviewView,
+    GlobalExplainabilityView, IndividualExplainabilityView, ExplainabilityPlotView
 )
 
 # API Router Registration
@@ -123,6 +124,12 @@ urlpatterns = [
 
     # Analytics Overview Custom View
     path("api/v1/analytics/overview/", AnalyticsOverviewView.as_view(), name="analytics-overview"),
+
+    # Explainable AI (SHAP) Endpoints
+    path("api/v1/analytics/explainability/global/", GlobalExplainabilityView.as_view(), name="explainability-global"),
+    path("api/v1/analytics/explainability/individual/", IndividualExplainabilityView.as_view(), name="explainability-individual"),
+    path("api/v1/analytics/shap-explainability/", IndividualExplainabilityView.as_view(), name="shap-explainability-alias"),
+    path("api/v1/analytics/explainability/plots/<str:plot_type>/", ExplainabilityPlotView.as_view(), name="explainability-plot"),
 
     # REST Framework Router Endpoints
     path("api/v1/", include(router.urls)),

@@ -49,10 +49,15 @@ class TransferService:
     def get_bank_coordinates(blood_bank) -> tuple[float, float]:
         """
         Retrieves latitude and longitude from BloodBankLocation profile or BloodBank base record.
+        Includes safe fallback if coordinates are unconfigured.
         """
         if hasattr(blood_bank, "location_profile") and blood_bank.location_profile:
-            return float(blood_bank.location_profile.latitude), float(blood_bank.location_profile.longitude)
-        return float(blood_bank.latitude), float(blood_bank.longitude)
+            loc = blood_bank.location_profile
+            if loc.latitude is not None and loc.longitude is not None:
+                return float(loc.latitude), float(loc.longitude)
+        if blood_bank and blood_bank.latitude is not None and blood_bank.longitude is not None:
+            return float(blood_bank.latitude), float(blood_bank.longitude)
+        return 28.6139, 77.2090  # Default geographic anchor
 
     @staticmethod
     def generate_signature_hash(transfer_id: str, stage: str, decision: str, user_id: str) -> str:

@@ -137,6 +137,9 @@ class FederatedLearningStatusView(APIView):
         return Response(data)
 
 
+from common.permissions import IsBankStaff
+
+
 class InventoryMonitorRunView(APIView):
     """
     Triggers an automated inventory monitoring sweep:
@@ -146,7 +149,7 @@ class InventoryMonitorRunView(APIView):
     - Runs ML demand prediction and flags predicted shortage alerts
     - Identifies surplus and computes inter-bank transfer recommendations
     """
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [IsBankStaff]
 
     def post(self, request):
         bank_id = request.data.get("blood_bank")

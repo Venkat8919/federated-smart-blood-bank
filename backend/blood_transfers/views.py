@@ -135,7 +135,28 @@ class BloodTransferViewSet(viewsets.ModelViewSet):
     def recommendations(self, request):
         """
         Standalone DSS recommendation query given query parameters.
+        Supports either explicit parameters (blood_bank, blood_group, component_type)
+        or a shortage_id lookup.
         """
+        shortage_id = request.query_params.get("shortage_id") or request.query_params.get("shortage")
+        if shortage_id:
+            try:
+                shortage = ShortageReport.objects.get(id=shortage_id)
+                recs = TransferService.generate_transfer_recommendations(
+                    requesting_bank=shortage.blood_bank,
+                    blood_group=shortage.blood_group,
+                    component_type=shortage.component_type,
+                    units_requested=shortage.units_needed,
+                    urgency=shortage.urgency
+                )
+                return Response({
+                    "requesting_bank": shortage.blood_bank.name,
+                    "shortage_id": str(shortage.id),
+                    "recommendations": recs
+                })
+            except ShortageReport.DoesNotExist:
+                return Response({"error": "Shortage report not found."}, status=status.HTTP_404_NOT_FOUND)
+
         req_bank_id = request.query_params.get("blood_bank")
         blood_group = request.query_params.get("blood_group")
         comp_id = request.query_params.get("component_type")

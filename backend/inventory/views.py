@@ -108,6 +108,11 @@ class BloodUnitViewSet(viewsets.ModelViewSet):
         unit = self.get_object()
         new_status = request.data.get("status")
         reason = request.data.get("reason", "")
+        if not new_status or new_status not in UnitStatus.values:
+            return Response(
+                {"error": f"Invalid or missing status. Valid choices are: {UnitStatus.values}"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
         updated_unit = InventoryService.transition_status(
             unit=unit,
             new_status=new_status,

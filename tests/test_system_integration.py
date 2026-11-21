@@ -391,11 +391,13 @@ class SystemIntegrationTestCase(TestCase):
         Verifies the POST /api/v1/analytics/inventory-monitor/run/ and
         GET /api/v1/analytics/inventory-monitor/status/ endpoints.
         """
-        # 1. Trigger monitor sweep via API
+        # 1. Trigger monitor sweep via API with staff JWT authentication
+        token = UserService.get_tokens_for_user(self.officer_metro)["access"]
         res_run = self.client.post(
             "/api/v1/analytics/inventory-monitor/run/",
             data={"blood_bank": str(self.bank_metro.id)},
-            content_type="application/json"
+            content_type="application/json",
+            HTTP_AUTHORIZATION=f"Bearer {token}"
         )
         self.assertEqual(res_run.status_code, status.HTTP_200_OK)
         data_run = res_run.json()

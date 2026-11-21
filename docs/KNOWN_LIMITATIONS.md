@@ -142,9 +142,11 @@ flowchart TD
 * **Failure Mode:** Synchronous federation rounds may experience high latency while waiting for the slowest client ("straggler") or drop un-synchronized updates.
 * **Countermeasure:** Implement asynchronous federated aggregation protocols (e.g., FedAsync) with minimum quorum thresholds.
 
-### 4.3 Theoretical Gradient Inversion & Reconstruction Vulnerabilities
-* **Limitation:** While the audit cryptographically proved that **zero raw clinical or patient records** are sent to the aggregation server (payload consists entirely of 68,775 numerical float weights), recent privacy research demonstrates that in extreme theoretical scenarios, malicious aggregation servers can attempt gradient inversion attacks to reconstruct training distributions.
-* **Countermeasure:** Future production releases should incorporate **Differential Privacy (DP-SGD)** with calibrated Gaussian noise addition and **Secure Aggregation (SecAgg)** cryptographic protocols to mathematically guarantee that individual client weight contributions cannot be isolated by the central coordinator.
+### 4.3 Absence of Differential Privacy (DP-SGD) & Secure Aggregation (SecAgg) in Current Implementation
+* **Auditor Verification Finding:** Code inspection of `BloodBankFlowerClient.fit` and `ParameterPrivacyAuditor` reveals that the current platform relies on standard sample-weighted `FedAvg`. While gradient clipping (`clip_grad_norm_ = 1.0`) is active, **neither calibrated Gaussian noise injection (DP-SGD) nor cryptographic Secure Aggregation (SecAgg) is implemented**.
+* **Privacy Boundary:** The system strictly guarantees that raw clinical records, patient tokens, and donor demographics never leave the local client firewall (payload is 100% float32 tensors). However, **it does not provide mathematical $\epsilon$-differential privacy guarantees**.
+* **Theoretical Vulnerability:** Without DP noise or SecAgg encryption, an adversarial or compromised central server observing individual client parameter updates across successive rounds could theoretically mount Deep Leakage from Gradients (DLG) or membership inference attacks to statistically infer feature distributions.
+* **Mandatory Disclosure:** Marketing claims of "complete privacy" or "differentially private learning" are scientifically invalid until noise-calibrated DP-SGD (e.g., via Opacus) and SecAgg+ multi-party computation are integrated.
 
 ---
 
@@ -176,6 +178,11 @@ flowchart TD
 * **Limitation:** Automated expiry detection relies on scheduled tasks triggering `InventoryService.sweep_expired_units()`.
 * **Operational Failure Mode:** If background task schedulers (e.g., Celery Beat / system cron) crash or experience queue deadlocks, expired units might temporarily appear as `AVAILABLE` until the next sweep execution or until an allocation attempt triggers a real-time validation check.
 * **Safety Mechanism:** The system enforces dual-layered defense: even if the background sweep is delayed, `RequisitionService.allocate_unit_to_item` evaluates `unit.is_expired` in real time during the transactional allocation lock, preventing any expired unit from being allocated.
+
+### 6.3 Cold-Start Model Loading Latency
+* **Limitation:** During initial server startup or cold daemon invocation, loading PyTorch model weights and scikit-learn feature scalers into RAM requires $560.73\text{ ms}$, briefly exceeding the $500\text{ ms}$ SLA target.
+* **Operational Profile:** Once cached in server memory, subsequent warm requests average $73.97\text{ ms}$ (7.3x faster than the SLA).
+* **Countermeasure:** Production deployments (Gunicorn / uWSGI) must execute eager model pre-warming during worker initialization rather than lazy-loading upon first clinical user request.
 
 ---
 

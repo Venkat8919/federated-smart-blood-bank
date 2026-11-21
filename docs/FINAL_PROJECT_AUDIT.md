@@ -269,3 +269,38 @@ The **Federated Smart Blood Bank** system has successfully fulfilled all 14 test
 *Signed,*  
 **Senior QA Engineering & Healthcare Systems Research Audit Team**  
 *Federated Smart Blood Bank Project*
+
+---
+
+## 7. Independent QA Reproduction & Verification Addendum
+
+**Verification Date:** November 21, 2026  
+**Auditor:** Independent Senior QA Auditor  
+**Scope:** Re-execution and independent verification of all major claims without trusting previous reports.
+
+### 7.1 Database Backend & Test Suite Execution
+* **Live Engine:** Verified via SQL cursor probe as `PostgreSQL 18.6 on x86_64-windows`.
+* **Test Count & Breakdown:** AST analysis confirmed exactly **96 test methods** across 14 test files.
+* **Reproduction Result:** `Ran 96 tests in 125.270s - OK` on PostgreSQL.
+* **Exclusions & Mocks:** Exactly 0 tests skipped, 0 mocked, and 0 excluded.
+
+### 7.2 Security & Multi-Tenancy Re-Verification
+* Verified that `CanManageRequisitions` rejects registered donors (`HTTP 403 Forbidden`).
+* Verified that `UserViewSet.get_queryset()` strictly bounds Blood Bank Admins to their affiliated institution (`HTTP 404/403` on cross-facility mutations).
+* Verified `InventoryMonitorRunView` requires `IsBankStaff` (`HTTP 401/403` on unauthorized triggers).
+
+### 7.3 Concurrency & Locking Re-Verification
+* Multithreaded execution against PostgreSQL verified that `BloodUnit.objects.select_for_update()` inside `@transaction.atomic` serializes concurrent allocations: exactly 1 allocation succeeds and the competing thread receives `ValidationError` (`status == RESERVED`).
+
+### 7.4 Federated Privacy Boundary Clarifications
+* **Verified:** Zero patient records, tokens, or clinical strings are transmitted across client-server rounds. Transmitted payload is strictly 14 weight tensors ($68,775\text{ floats} \approx 268.65\text{ KB}$).
+* **Explicit Auditor Clarification:** Neither Differential Privacy (DP-SGD) nor Secure Aggregation (SecAgg) is implemented. Standard `FedAvg` is utilized. Theoretical gradient inversion vulnerabilities remain an open research challenge.
+
+### 7.5 Independently Reproduced Latency Profile (20 Iterations)
+* **Demand Prediction:** Cold start $560.73\text{ ms}$, Warm Mean $73.97\text{ ms}$, Median $74.98\text{ ms}$ (SLA: $< 500\text{ ms}$).
+* **TreeSHAP Explanation:** Cold start $7.83\text{ ms}$, Warm Mean $6.39\text{ ms}$, Median $6.37\text{ ms}$ (SLA: $< 250\text{ ms}$).
+* **DSS Transfer Recommendations:** Cold start $11.35\text{ ms}$, Warm Mean $2.65\text{ ms}$, Median $2.61\text{ ms}$ (SLA: $< 100\text{ ms}$).
+* **Expiry Sweep:** Cold start $2.24\text{ ms}$, Warm Mean $1.38\text{ ms}$, Median $1.38\text{ ms}$ (SLA: $< 1500\text{ ms}$).
+
+*Reference Document:* Detailed reproduction logs available in [docs/PHASE_9_INDEPENDENT_VERIFICATION.md](file:///c:/Users/venka/Desktop/smartbloodbank/docs/PHASE_9_INDEPENDENT_VERIFICATION.md).
+

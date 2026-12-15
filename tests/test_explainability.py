@@ -11,12 +11,14 @@ Verifies:
 
 import os
 import json
+import uuid
 import numpy as np
 from django.test import TestCase, Client
 from rest_framework import status
 
 from ml.explainability.shap_explainer import BloodDemandShapExplainer
 from ml.explainability.narrator import ClinicalShapNarrator
+from users.models import CustomUser
 
 
 class ExplainabilityTests(TestCase):
@@ -25,6 +27,16 @@ class ExplainabilityTests(TestCase):
         super().setUpClass()
         cls.client = Client()
         cls.explainer = BloodDemandShapExplainer.get_instance()
+
+    def setUp(self):
+        super().setUp()
+        self.user = CustomUser.objects.create_user(
+            username=f"test_explain_{uuid.uuid4().hex[:6]}",
+            email=f"explain_{uuid.uuid4().hex[:4]}@bloodbank.org",
+            password="Password@123!",
+            role="BANK_ADMIN"
+        )
+        self.client.force_login(self.user)
 
     def test_tree_explainer_initialization_and_horizons(self):
         """

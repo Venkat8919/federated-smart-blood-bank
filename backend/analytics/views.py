@@ -52,7 +52,7 @@ class GlobalExplainabilityView(APIView):
     """
     Returns global feature importance, mean absolute SHAP values, and baseline demand.
     """
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
         horizon_day = int(request.query_params.get("horizon_day", 1))
@@ -65,7 +65,7 @@ class IndividualExplainabilityView(APIView):
     Explains an individual blood demand prediction using exact Shapley attributions,
     waterfall breakdown, and clinical natural language narratives.
     """
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated]
 
     def _process_explanation(self, params: dict) -> Response:
         blood_bank_id = params.get("blood_bank_id", "BB-METRO-01")
@@ -102,7 +102,7 @@ class ExplainabilityPlotView(APIView):
     """
     Serves high-resolution SHAP summary plots (beeswarm, bar, waterfall).
     """
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request, plot_type="beeswarm"):
         file_path = ExplainabilityService.get_plot_path(plot_type)
@@ -116,7 +116,7 @@ class DemandPredictionView(APIView):
     Returns multi-step blood demand forecasts, multi-model trajectories,
     and blood group-wise supply vs demand deficit analysis.
     """
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
         bank_id = request.query_params.get("blood_bank")
@@ -130,7 +130,7 @@ class FederatedLearningStatusView(APIView):
     Returns Flower federated learning grid status, round convergence loss curves,
     and connected client node metrics.
     """
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
         data = FederatedLearningStatusService.get_federated_status()
@@ -166,7 +166,7 @@ class InventoryMonitorStatusView(APIView):
     Returns real-time inventory health overview including active alerts,
     expirations, and transfer recommendations.
     """
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
         bank_id = request.query_params.get("blood_bank")

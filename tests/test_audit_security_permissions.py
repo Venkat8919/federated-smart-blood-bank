@@ -141,6 +141,10 @@ class SecurityAndPermissionsAuditTestCase(TestCase):
             ("GET", "/api/v1/transfers/"),
             ("POST", "/api/v1/transfers/"),
             ("POST", "/api/v1/analytics/inventory-monitor/run/"),
+            ("GET", "/api/v1/analytics/demand-prediction/"),
+            ("GET", "/api/v1/analytics/federated-learning/"),
+            ("GET", "/api/v1/analytics/explainability/global/"),
+            ("GET", "/api/v1/analytics/inventory-monitor/status/"),
         ]
         for method, endpoint in endpoints:
             if method == "GET":

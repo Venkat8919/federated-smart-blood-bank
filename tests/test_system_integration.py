@@ -149,6 +149,7 @@ class SystemIntegrationTestCase(TestCase):
             role=UserRole.BANK_STAFF,
             blood_bank=self.bank_metro
         )
+        self.client.force_login(self.officer_metro)
         self.officer_heritage = UserService.register_user(
             username=f"staff_heritage_{uuid.uuid4().hex[:6]}",
             email="staff.heritage@bloodbank.org",

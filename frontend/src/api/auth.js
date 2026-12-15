@@ -1,9 +1,9 @@
 /**
  * Authentication and User Profile API endpoints.
+ * Strictly communicates with Django REST APIs; no mock fallbacks.
  */
 
-import { apiClient, safeApiCall } from './client';
-import { mockCurrentUser, mockUsers } from './fixtures';
+import { apiClient } from './client';
 
 export const storeTokens = (access, refresh) => {
   if (access) localStorage.setItem('access_token', access);
@@ -22,70 +22,33 @@ export const getStoredTokens = () => ({
 });
 
 export const loginUser = async (credentials) => {
-  try {
-    const response = await apiClient.post('/auth/login/', credentials);
-    if (response.data.tokens) {
-      storeTokens(response.data.tokens.access, response.data.tokens.refresh);
-    }
-    return response.data;
-  } catch (err) {
-    if (!err.response || err.code === 'ERR_NETWORK') {
-      const fallbackUser = mockUsers[credentials.username] || {
-        ...mockCurrentUser,
-        username: credentials.username || mockCurrentUser.username,
-      };
-      return {
-        tokens: {
-          access: 'mock-jwt-access-token',
-          refresh: 'mock-jwt-refresh-token',
-        },
-        user: fallbackUser,
-      };
-    }
-    throw err;
+  const response = await apiClient.post('/auth/login/', credentials);
+  if (response.data?.tokens) {
+    storeTokens(response.data.tokens.access, response.data.tokens.refresh);
   }
+  return response.data;
 };
 
 export const registerUser = async (userData) => {
-  try {
-    const response = await apiClient.post('/auth/register/', userData);
-    if (response.data.tokens) {
-      storeTokens(response.data.tokens.access, response.data.tokens.refresh);
-    }
-    return response.data;
-  } catch (err) {
-    if (!err.response || err.code === 'ERR_NETWORK') {
-      return {
-        tokens: {
-          access: 'mock-jwt-access-token',
-          refresh: 'mock-jwt-refresh-token',
-        },
-        user: {
-          ...mockCurrentUser,
-          ...userData,
-        },
-      };
-    }
-    throw err;
+  const response = await apiClient.post('/auth/register/', userData);
+  if (response.data?.tokens) {
+    storeTokens(response.data.tokens.access, response.data.tokens.refresh);
   }
+  return response.data;
 };
 
 export const getCurrentUserProfile = async () => {
-  return safeApiCall(
-    () => apiClient.get('/auth/profile/'),
-    mockCurrentUser
-  );
+  const response = await apiClient.get('/auth/profile/');
+  return response.data;
 };
 
 export const changePassword = async (passwordData) => {
-  return safeApiCall(
-    () => apiClient.post('/auth/password-change/', {
-      old_password: passwordData.current_password || passwordData.old_password,
-      new_password: passwordData.new_password,
-      new_password_confirm: passwordData.confirm_password || passwordData.new_password,
-    }),
-    { success: true, message: "Password updated successfully" }
-  );
+  const response = await apiClient.post('/auth/password-change/', {
+    old_password: passwordData.current_password || passwordData.old_password,
+    new_password: passwordData.new_password,
+    new_password_confirm: passwordData.confirm_password || passwordData.new_password,
+  });
+  return response.data;
 };
 
 export const logoutUser = async () => {
@@ -95,7 +58,7 @@ export const logoutUser = async () => {
       await apiClient.post('/auth/logout/', { refresh: refreshToken });
     }
   } catch (e) {
-    console.warn('Logout API failed or skipped:', e.message);
+    console.warn('Backend logout notification skipped or failed:', e?.message || e);
   } finally {
     clearStoredTokens();
   }

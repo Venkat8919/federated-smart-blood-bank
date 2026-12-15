@@ -14,15 +14,15 @@ import {
   Cpu,
   HelpCircle,
   Bell,
-  UserCheck,
-  ShieldAlert
+  UserCheck
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import { USER_ROLES } from "../../utils/constants";
 
 export const Sidebar = ({ isOpen, onClose }) => {
-  const { user } = useAuth();
+  const { user, hasRole } = useAuth();
 
-  const navSections = [
+  const allSections = [
     {
       title: "Overview",
       items: [
@@ -34,25 +34,117 @@ export const Sidebar = ({ isOpen, onClose }) => {
       items: [
         { name: "Blood Banks", to: "/blood-banks", icon: Warehouse },
         { name: "Hospitals", to: "/hospitals", icon: Building2 },
-        { name: "Donor Management", to: "/donors", icon: Users },
+        {
+          name: "Donor Management",
+          to: "/donors",
+          icon: Users,
+          allowedRoles: [
+            USER_ROLES.SYSTEM_ADMIN,
+            USER_ROLES.BANK_ADMIN,
+            USER_ROLES.BANK_STAFF,
+            "SUPER_ADMIN",
+            "LAB_TECH"
+          ]
+        },
         { name: "Donation Records", to: "/donations", icon: ClipboardList }
       ]
     },
     {
       title: "Inventory & Logistics",
       items: [
-        { name: "Blood Inventory", to: "/inventory", icon: Droplet },
-        { name: "Blood Requests", to: "/requests", icon: GitPullRequest },
-        { name: "Inter-Bank Sharing", to: "/sharing", icon: Share2 },
-        { name: "Transfer Tracking", to: "/transfers", icon: Truck }
+        {
+          name: "Blood Inventory",
+          to: "/inventory",
+          icon: Droplet,
+          allowedRoles: [
+            USER_ROLES.SYSTEM_ADMIN,
+            USER_ROLES.BANK_ADMIN,
+            USER_ROLES.BANK_STAFF,
+            USER_ROLES.HOSPITAL_STAFF,
+            "SUPER_ADMIN",
+            "LAB_TECH",
+            "HOSPITAL_USER"
+          ]
+        },
+        {
+          name: "Blood Requests",
+          to: "/requests",
+          icon: GitPullRequest,
+          allowedRoles: [
+            USER_ROLES.SYSTEM_ADMIN,
+            USER_ROLES.BANK_ADMIN,
+            USER_ROLES.BANK_STAFF,
+            USER_ROLES.HOSPITAL_STAFF,
+            "SUPER_ADMIN",
+            "LAB_TECH",
+            "HOSPITAL_USER"
+          ]
+        },
+        {
+          name: "Inter-Bank Sharing",
+          to: "/sharing",
+          icon: Share2,
+          allowedRoles: [
+            USER_ROLES.SYSTEM_ADMIN,
+            USER_ROLES.BANK_ADMIN,
+            USER_ROLES.BANK_STAFF,
+            "SUPER_ADMIN",
+            "LAB_TECH"
+          ]
+        },
+        {
+          name: "Transfer Tracking",
+          to: "/transfers",
+          icon: Truck,
+          allowedRoles: [
+            USER_ROLES.SYSTEM_ADMIN,
+            USER_ROLES.BANK_ADMIN,
+            USER_ROLES.BANK_STAFF,
+            USER_ROLES.HOSPITAL_STAFF,
+            "SUPER_ADMIN",
+            "LAB_TECH",
+            "HOSPITAL_USER"
+          ]
+        }
       ]
     },
     {
       title: "AI & Intelligence",
       items: [
-        { name: "Demand Prediction", to: "/prediction", icon: TrendingUp },
-        { name: "Federated Learning", to: "/federated-learning", icon: Cpu },
-        { name: "SHAP Explainability", to: "/explainability", icon: HelpCircle }
+        {
+          name: "Demand Prediction",
+          to: "/prediction",
+          icon: TrendingUp,
+          allowedRoles: [
+            USER_ROLES.SYSTEM_ADMIN,
+            USER_ROLES.BANK_ADMIN,
+            USER_ROLES.BANK_STAFF,
+            "SUPER_ADMIN",
+            "LAB_TECH"
+          ]
+        },
+        {
+          name: "Federated Learning",
+          to: "/federated-learning",
+          icon: Cpu,
+          allowedRoles: [
+            USER_ROLES.SYSTEM_ADMIN,
+            USER_ROLES.BANK_ADMIN,
+            "SUPER_ADMIN"
+          ]
+        },
+        {
+          name: "SHAP Explainability",
+          to: "/explainability",
+          icon: HelpCircle,
+          allowedRoles: [
+            USER_ROLES.SYSTEM_ADMIN,
+            USER_ROLES.BANK_ADMIN,
+            USER_ROLES.BANK_STAFF,
+            "SUPER_ADMIN",
+            "LAB_TECH"
+          ]
+        }
       ]
     },
     {
@@ -63,6 +155,16 @@ export const Sidebar = ({ isOpen, onClose }) => {
       ]
     }
   ];
+
+  // Filter sections and items based on the user's role
+  const filteredSections = allSections
+    .map((section) => ({
+      ...section,
+      items: section.items.filter(
+        (item) => !item.allowedRoles || hasRole(item.allowedRoles)
+      )
+    }))
+    .filter((section) => section.items.length > 0);
 
   return (
     <>
@@ -97,7 +199,7 @@ export const Sidebar = ({ isOpen, onClose }) => {
 
         {/* Navigation list */}
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-6 text-xs">
-          {navSections.map((section, idx) => (
+          {filteredSections.map((section, idx) => (
             <div key={idx}>
               <div className="px-3 mb-2 font-bold uppercase tracking-wider text-slate-400">
                 {section.title}
@@ -135,14 +237,14 @@ export const Sidebar = ({ isOpen, onClose }) => {
         <div className="p-4 border-t border-slate-800 bg-slate-950/60">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-rose-400 font-bold text-xs shrink-0">
-              {user?.first_name ? user.first_name[0] : "A"}
+              {user?.first_name ? user.first_name[0] : (user?.username ? user.username[0].toUpperCase() : "U")}
             </div>
             <div className="overflow-hidden">
               <p className="text-xs font-semibold text-white truncate">
-                {user?.first_name ? `${user.first_name} ${user.last_name || ""}` : "Clinical Officer"}
+                {user?.first_name ? `${user.first_name} ${user.last_name || ""}`.trim() : (user?.username || "Authenticated User")}
               </p>
               <p className="text-[11px] text-slate-400 truncate">
-                {user?.blood_bank_name || user?.hospital_name || "Regional Network"}
+                {user?.blood_bank_name || user?.hospital_name || (user?.role === "SYSTEM_ADMIN" ? "Federated Grid Authority" : "Registered User")}
               </p>
             </div>
           </div>

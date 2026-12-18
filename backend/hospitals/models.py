@@ -77,3 +77,36 @@ class StorageUnit(TimeStampedUUIDModel):
 
     def __str__(self):
         return f"{self.blood_bank.name} - {self.unit_name} ({self.target_temp_min}°C to {self.target_temp_max}°C)"
+
+
+class StorageTemperatureLog(TimeStampedUUIDModel):
+    """
+    Cold-chain temperature reading recorded against a physical storage unit.
+    Readings outside [target_temp_min, target_temp_max] are flagged as excursions.
+    """
+    storage_unit = models.ForeignKey(
+        StorageUnit,
+        on_delete=models.CASCADE,
+        related_name="temperature_logs",
+    )
+    recorded_by = models.ForeignKey(
+        "users.CustomUser",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="storage_temperature_logs",
+    )
+    temperature_c = models.DecimalField(max_digits=5, decimal_places=2)
+    is_excursion = models.BooleanField(default=False, db_index=True)
+    notes = models.TextField(blank=True, default="")
+    recorded_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-recorded_at"]
+        indexes = [
+            models.Index(fields=["storage_unit", "is_excursion"]),
+        ]
+
+    def __str__(self):
+        flag = "EXCURSION" if self.is_excursion else "OK"
+        return f"{self.storage_unit.unit_name}: {self.temperature_c}°C [{flag}]"

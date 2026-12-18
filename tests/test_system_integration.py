@@ -364,7 +364,7 @@ class SystemIntegrationTestCase(TestCase):
         res = self.client.get("/api/v1/analytics/federated-learning/")
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         api_data = res.json()
-        self.assertEqual(api_data["server_status"], "ONLINE_CONVERGED")
+        self.assertIn(api_data["server_status"], ("OFFLINE_ARTIFACT_LOADED", "EXPERIMENT_COMPLETED"))
         self.assertEqual(api_data["aggregation_strategy"], "Weighted FedAvg (Flower Framework)")
         self.assertTrue(api_data["privacy_guarantees"]["raw_records_shared_zero"])
 

@@ -51,6 +51,19 @@ class BloodRequisition(TimeStampedUUIDModel):
         db_index=True
     )
     required_by = models.DateTimeField(help_text="Clinical deadline when blood is needed.")
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="approved_requisitions",
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+    dispatched_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    rejection_reason = models.TextField(blank=True, default="")
+    cancellation_reason = models.TextField(blank=True, default="")
+    notes = models.TextField(blank=True, default="")
 
     class Meta:
         ordering = ["-created_at"]
@@ -107,6 +120,37 @@ class FulfillmentLog(TimeStampedUUIDModel):
 
     def __str__(self):
         return f"Allocated unit {self.blood_unit.unit_barcode} for {self.requisition_item}"
+
+
+class RequisitionAuditEvent(TimeStampedUUIDModel):
+    """
+    Immutable audit trail for every requisition lifecycle transition.
+    """
+    requisition = models.ForeignKey(
+        BloodRequisition,
+        on_delete=models.CASCADE,
+        related_name="audit_events",
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="requisition_audit_events",
+    )
+    from_status = models.CharField(max_length=30, blank=True, default="")
+    to_status = models.CharField(max_length=30)
+    action = models.CharField(max_length=64)
+    note = models.TextField(blank=True, default="")
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["requisition", "created_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.requisition.requisition_number}: {self.action} ({self.from_status} -> {self.to_status})"
 
 
 # Model Aliases

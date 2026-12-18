@@ -20,6 +20,14 @@ class Donor(TimeStampedUUIDModel):
         related_name="donor_profile",
         help_text="Optional linked portal user account."
     )
+    registered_bank = models.ForeignKey(
+        "hospitals.BloodBank",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="registered_donors",
+        help_text="Primary blood bank managing this donor profile (nullable for legacy/self-registered donors)."
+    )
     first_name = models.CharField(max_length=100)
     last_name = models.CharField(max_length=100)
     national_id = models.CharField(max_length=50, unique=True, help_text="National identification code.")
@@ -83,3 +91,62 @@ class HealthScreening(TimeStampedUUIDModel):
     def __str__(self):
         status = "Eligible" if self.is_eligible else "Deferred"
         return f"Screening for {self.donor} on {self.screening_date.strftime('%Y-%m-%d')} - {status}"
+
+
+class AppointmentStatus(models.TextChoices):
+    REQUESTED = "REQUESTED", "Requested"
+    CONFIRMED = "CONFIRMED", "Confirmed"
+    REJECTED = "REJECTED", "Rejected"
+    CANCELLED = "CANCELLED", "Cancelled"
+    COMPLETED = "COMPLETED", "Completed"
+
+
+class DonationAppointment(TimeStampedUUIDModel):
+    """
+    Donor self-service appointment request against a blood bank or camp.
+    """
+    donor = models.ForeignKey(
+        Donor,
+        on_delete=models.CASCADE,
+        related_name="appointments",
+    )
+    blood_bank = models.ForeignKey(
+        "hospitals.BloodBank",
+        on_delete=models.PROTECT,
+        related_name="appointments",
+    )
+    camp = models.ForeignKey(
+        "donations.DonationCamp",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="appointments",
+    )
+    scheduled_date = models.DateField(db_index=True)
+    preferred_slot = models.CharField(max_length=40, default="09:00-11:00")
+    status = models.CharField(
+        max_length=20,
+        choices=AppointmentStatus.choices,
+        default=AppointmentStatus.REQUESTED,
+        db_index=True,
+    )
+    notes = models.TextField(blank=True, default="")
+    rejection_reason = models.TextField(blank=True, default="")
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reviewed_appointments",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-scheduled_date", "-created_at"]
+        indexes = [
+            models.Index(fields=["blood_bank", "status", "scheduled_date"]),
+            models.Index(fields=["donor", "status"]),
+        ]
+
+    def __str__(self):
+        return f"Appt {self.donor} @ {self.blood_bank.name} on {self.scheduled_date} [{self.status}]"

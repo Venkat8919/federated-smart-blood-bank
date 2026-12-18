@@ -58,10 +58,13 @@ class UrgencyLevel(models.TextChoices):
 
 class RequisitionStatus(models.TextChoices):
     PENDING = "PENDING", "Pending Allocation"
+    APPROVED = "APPROVED", "Approved"
     PARTIALLY_ALLOCATED = "PARTIALLY_ALLOCATED", "Partially Allocated"
     ALLOCATED = "ALLOCATED", "Fully Allocated"
     DISPATCHED = "DISPATCHED", "Dispatched"
+    IN_TRANSIT = "IN_TRANSIT", "In Transit"
     COMPLETED = "COMPLETED", "Completed"
+    REJECTED = "REJECTED", "Rejected"
     CANCELLED = "CANCELLED", "Cancelled"
 
 

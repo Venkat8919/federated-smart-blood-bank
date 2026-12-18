@@ -101,6 +101,11 @@ export const LoginPage = () => {
                   placeholder="Enter password"
                 />
               </div>
+              <div className="flex justify-end mt-1.5">
+                <Link to="/forgot-password" className="text-[11px] font-semibold text-rose-600 hover:text-rose-700">
+                  Forgot password?
+                </Link>
+              </div>
             </div>
 
             <button
@@ -113,54 +118,56 @@ export const LoginPage = () => {
             </button>
           </form>
 
-          {/* Seed accounts reference for evaluation convenience (Autofill form fields only) */}
-          <div className="mt-6 pt-6 border-t border-slate-100">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 mb-2 uppercase tracking-wider">
-              <KeyRound className="w-3.5 h-3.5 text-rose-500" />
-              <span>Autofill Verified Test Credentials</span>
+          {/* Seed accounts reference gated to DEV mode only — never bundled in production builds */}
+          {import.meta.env.DEV && (
+            <div className="mt-6 pt-6 border-t border-slate-100">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 mb-2 uppercase tracking-wider">
+                <KeyRound className="w-3.5 h-3.5 text-rose-500" />
+                <span>Dev Autofill Test Accounts</span>
+              </div>
+              <p className="text-[11px] text-slate-400 mb-3">
+                Development-only autofill helper. Click an account and submit to authenticate against Django:
+              </p>
+
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() => handleAutofillPreset("admin_apex", "Password@123!")}
+                  className="p-2 text-left bg-slate-50 hover:bg-rose-50 hover:border-rose-300 rounded-lg border border-slate-200 transition cursor-pointer"
+                >
+                  <div className="font-semibold text-slate-800">admin_apex</div>
+                  <div className="text-[10px] text-slate-500">Bank Admin (Apex Regional)</div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleAutofillPreset("nurse_priya", "Password@123!")}
+                  className="p-2 text-left bg-slate-50 hover:bg-rose-50 hover:border-rose-300 rounded-lg border border-slate-200 transition cursor-pointer"
+                >
+                  <div className="font-semibold text-slate-800">nurse_priya</div>
+                  <div className="text-[10px] text-slate-500">Hospital Staff (Victoria)</div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleAutofillPreset("tech_vikram", "Password@123!")}
+                  className="p-2 text-left bg-slate-50 hover:bg-rose-50 hover:border-rose-300 rounded-lg border border-slate-200 transition cursor-pointer"
+                >
+                  <div className="font-semibold text-slate-800">tech_vikram</div>
+                  <div className="text-[10px] text-slate-500">Bank Staff / Phlebotomist</div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleAutofillPreset("admin_system", "Password@123!")}
+                  className="p-2 text-left bg-slate-50 hover:bg-rose-50 hover:border-rose-300 rounded-lg border border-slate-200 transition cursor-pointer"
+                >
+                  <div className="font-semibold text-slate-800">admin_system</div>
+                  <div className="text-[10px] text-slate-500">System Superuser</div>
+                </button>
+              </div>
             </div>
-            <p className="text-[11px] text-slate-400 mb-3">
-              Click a verified institution account to autofill form fields, then click Authorize Access to test real backend authentication:
-            </p>
-
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <button
-                type="button"
-                onClick={() => handleAutofillPreset("admin_apex", "Password@123!")}
-                className="p-2 text-left bg-slate-50 hover:bg-rose-50 hover:border-rose-300 rounded-lg border border-slate-200 transition cursor-pointer"
-              >
-                <div className="font-semibold text-slate-800">admin_apex</div>
-                <div className="text-[10px] text-slate-500">Bank Admin (Metro Central)</div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleAutofillPreset("nurse_priya", "Password@123!")}
-                className="p-2 text-left bg-slate-50 hover:bg-rose-50 hover:border-rose-300 rounded-lg border border-slate-200 transition cursor-pointer"
-              >
-                <div className="font-semibold text-slate-800">nurse_priya</div>
-                <div className="text-[10px] text-slate-500">Hospital Staff (Victoria)</div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleAutofillPreset("tech_vikram", "Password@123!")}
-                className="p-2 text-left bg-slate-50 hover:bg-rose-50 hover:border-rose-300 rounded-lg border border-slate-200 transition cursor-pointer"
-              >
-                <div className="font-semibold text-slate-800">tech_vikram</div>
-                <div className="text-[10px] text-slate-500">Bank Staff / Phlebotomist</div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleAutofillPreset("admin_system", "Password@123!")}
-                className="p-2 text-left bg-slate-50 hover:bg-rose-50 hover:border-rose-300 rounded-lg border border-slate-200 transition cursor-pointer"
-              >
-                <div className="font-semibold text-slate-800">admin_system</div>
-                <div className="text-[10px] text-slate-500">System Superuser</div>
-              </button>
-            </div>
-          </div>
+          )}
 
           <div className="mt-6 text-center text-xs text-slate-500">
             Don't have institutional clearance?{" "}

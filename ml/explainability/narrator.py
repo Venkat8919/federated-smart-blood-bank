@@ -219,11 +219,11 @@ FEATURE_METADATA = {
         "neg_text": "healthy stock coverage mitigating stockout risk"
     },
     "net_gap_lag1": {
-        "display_name": "Supply-Demand Deficit Gap",
+        "display_name": "Prior-Day Supply–Demand Balance (Supply - Demand)",
         "category": "Inventory & Supply Dynamics",
-        "description": "Difference between demand and incoming donations yesterday.",
-        "pos_text": "acute supply deficit carried over from yesterday",
-        "neg_text": "surplus buffer collected in previous shift"
+        "description": "Supply minus demand from yesterday (positive = surplus buffer; negative = supply deficit).",
+        "pos_text": "a prior-day surplus buffer (supply exceeded demand)",
+        "neg_text": "a prior-day supply deficit (demand exceeded supply)"
     },
     # Calendar & Temporal Dynamics
     "is_weekend": {
@@ -351,28 +351,54 @@ class ClinicalShapNarrator:
                 f"which is virtually identical to the historical baseline of {base_value:.1f} units."
             )
 
-        # 2. Key Upward Drivers (Positive SHAP Contributors)
+        # 2. Key Upward Drivers (Positive SHAP Contributors — pushes predicted demand UP)
         positive_bullet_points = []
         for feat in top_positive_features[:4]:
             meta = cls.get_feature_meta(feat["feature"])
             impact = feat["shap_value"]
+            raw_val = feat.get("raw_input_value", feat.get("input_value"))
+            if feat["feature"] == "net_gap_lag1" and raw_val is not None:
+                state_desc = (
+                    f"Prior-day surplus balance ({raw_val:+.2f} units)"
+                    if raw_val >= 0
+                    else f"Prior-day supply deficit ({raw_val:+.2f} units)"
+                )
+                expl = f"{state_desc} shifted the model forecast upward by +{impact:.2f} units."
+            elif raw_val is not None:
+                expl = f"{meta['display_name']} (value {raw_val:.2f}) pushed predicted demand upward by +{impact:.2f} units."
+            else:
+                expl = f"{meta['pos_text'].capitalize()}, adding +{impact:.2f} units to predicted demand."
             positive_bullet_points.append({
                 "factor": meta["display_name"],
                 "category": meta["category"],
                 "shap_impact": round(impact, 2),
-                "explanation": f"{meta['pos_text'].capitalize()}, adding +{impact:.2f} units to predicted demand."
+                "raw_input_value": round(float(raw_val), 3) if raw_val is not None else None,
+                "explanation": expl
             })
 
-        # 3. Key Downward Dampeners (Negative SHAP Contributors)
+        # 3. Key Downward Dampeners (Negative SHAP Contributors — pushes predicted demand DOWN)
         negative_bullet_points = []
         for feat in top_negative_features[:3]:
             meta = cls.get_feature_meta(feat["feature"])
             impact = feat["shap_value"]
+            raw_val = feat.get("raw_input_value", feat.get("input_value"))
+            if feat["feature"] == "net_gap_lag1" and raw_val is not None:
+                state_desc = (
+                    f"Prior-day surplus balance ({raw_val:+.2f} units)"
+                    if raw_val >= 0
+                    else f"Prior-day supply deficit ({raw_val:+.2f} units)"
+                )
+                expl = f"{state_desc} shifted the model forecast downward by {abs(impact):.2f} units."
+            elif raw_val is not None:
+                expl = f"{meta['display_name']} (value {raw_val:.2f}) pulled predicted demand downward by {abs(impact):.2f} units."
+            else:
+                expl = f"{meta['neg_text'].capitalize()}, reducing projected requirement by {abs(impact):.2f} units."
             negative_bullet_points.append({
                 "factor": meta["display_name"],
                 "category": meta["category"],
                 "shap_impact": round(impact, 2),
-                "explanation": f"{meta['neg_text'].capitalize()}, reducing projected requirement by {abs(impact):.2f} units."
+                "raw_input_value": round(float(raw_val), 3) if raw_val is not None else None,
+                "explanation": expl
             })
 
         # 4. Clinical Operational Recommendation

@@ -1,11 +1,12 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Menu, Bell, LogOut, Shield, Hospital, Building } from "lucide-react";
+import { Menu, Bell, LogOut, Shield } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 
 export const Topbar = ({ onToggleSidebar }) => {
-  const { user, logout } = useAuth();
+  const { user, logout, isSystemAdmin, isBankAdmin, isBankStaff } = useAuth();
   const navigate = useNavigate();
+  const canViewAlerts = isSystemAdmin || isBankAdmin || isBankStaff;
 
   const handleLogout = async () => {
     await logout();
@@ -57,18 +58,16 @@ export const Topbar = ({ onToggleSidebar }) => {
           <span>{user?.role_display || user?.role || "Authenticated"}</span>
         </div>
 
-        {/* Notifications */}
-        <Link
-          to="/notifications"
-          className="relative p-2 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition"
-          aria-label="Notifications"
-        >
-          <Bell className="w-5 h-5" />
-          <span className="absolute top-1.5 right-1.5 flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-600"></span>
-          </span>
-        </Link>
+        {/* Notifications (Bank operators / System admins only) */}
+        {canViewAlerts && (
+          <Link
+            to="/notifications"
+            className="relative p-2 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition"
+            aria-label="Notifications"
+          >
+            <Bell className="w-5 h-5" />
+          </Link>
+        )}
 
         {/* User avatar & logout */}
         <div className="flex items-center gap-2 pl-2 border-l border-slate-200">

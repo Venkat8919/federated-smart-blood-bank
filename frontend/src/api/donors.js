@@ -1,128 +1,198 @@
 /**
  * Donors, Screenings, Donation Camps, and Phlebotomy Records API.
+ * Strictly communicates with Django REST APIs; zero mock fallbacks.
  */
 
-import { apiClient, safeApiCall } from './client';
-import { mockDonors } from './fixtures';
-
-export const mockDonationsList = [
-  {
-    id: "don-001",
-    donation_number: "DIN-20261120-001",
-    donor_name: "Anand Rao",
-    blood_group: "O_NEGATIVE",
-    blood_group_display: "O-",
-    donation_type: "VOLUNTARY_CAMP",
-    donation_type_display: "Voluntary Camp",
-    volume_ml: 450,
-    hemoglobin: 14.2,
-    blood_pressure: "120/80",
-    pulse: 72,
-    collection_date: "2026-11-20T10:30:00Z",
-    created_at: "2026-11-20T10:30:00Z"
-  },
-  {
-    id: "don-002",
-    donation_number: "DIN-20261120-002",
-    donor_name: "Mohammed Tariq",
-    blood_group: "AB_POSITIVE",
-    blood_group_display: "AB+",
-    donation_type: "WALK_IN",
-    donation_type_display: "Walk-in Center",
-    volume_ml: 450,
-    hemoglobin: 15.0,
-    blood_pressure: "118/76",
-    pulse: 68,
-    collection_date: "2026-11-20T14:15:00Z",
-    created_at: "2026-11-20T14:15:00Z"
-  }
-];
+import { apiClient, apiRequest, unwrapList } from './client';
 
 export const getDonors = async (filters = {}) => {
-  const params = new URLSearchParams(filters).toString();
-  const url = `/donors/${params ? `?${params}` : ''}`;
-  const fallback = { count: mockDonors.length, results: mockDonors };
-  const res = await safeApiCall(() => apiClient.get(url), fallback);
-  return res?.results || res || [];
+  const data = await apiRequest(
+    () => apiClient.get('/donors/', { params: filters }),
+    'Failed to load donors.'
+  );
+  return unwrapList(data);
+};
+
+export const getMyDonorProfile = async () => {
+  return apiRequest(
+    () => apiClient.get('/donors/me/'),
+    'No donor profile linked to this account.'
+  );
+};
+
+export const updateMyDonorProfile = async (payload) => {
+  return apiRequest(
+    () => apiClient.patch('/donors/me/', payload),
+    'Failed to update donor profile.'
+  );
+};
+
+export const registerMyDonorProfile = async (payload) => {
+  return apiRequest(
+    () => apiClient.post('/donors/register-profile/', payload),
+    'Failed to create donor profile.'
+  );
+};
+
+export const getMyDonationHistory = async () => {
+  return apiRequest(
+    () => apiClient.get('/donors/my-history/'),
+    'Failed to load your donation history.'
+  );
+};
+
+export const getMyScreenings = async () => {
+  return apiRequest(
+    () => apiClient.get('/donors/my-screenings/'),
+    'Failed to load your screening history.'
+  );
+};
+
+export const getMyEligibility = async () => {
+  return apiRequest(
+    () => apiClient.get('/donors/my-eligibility/'),
+    'Failed to load donation eligibility.'
+  );
+};
+
+export const getMyDonorNotifications = async () => {
+  return apiRequest(
+    () => apiClient.get('/donors/my-notifications/'),
+    'Failed to load notifications.'
+  );
+};
+
+export const assignDonorBank = async (donorId, bloodBankId) => {
+  return apiRequest(
+    () => apiClient.post(`/donors/${donorId}/assign-bank/`, { blood_bank: bloodBankId }),
+    'Failed to assign donor to blood bank.'
+  );
+};
+
+export const getAppointments = async (filters = {}) => {
+  const data = await apiRequest(
+    () => apiClient.get('/appointments/', { params: filters }),
+    'Failed to load donation appointments.'
+  );
+  return unwrapList(data);
+};
+
+export const createAppointment = async (payload) => {
+  return apiRequest(
+    () => apiClient.post('/appointments/', payload),
+    'Failed to request donation appointment.'
+  );
+};
+
+export const confirmAppointment = async (id) => {
+  return apiRequest(
+    () => apiClient.post(`/appointments/${id}/confirm/`),
+    'Failed to confirm appointment.'
+  );
+};
+
+export const rejectAppointment = async (id, reason) => {
+  return apiRequest(
+    () => apiClient.post(`/appointments/${id}/reject/`, { reason }),
+    'Failed to reject appointment.'
+  );
+};
+
+export const completeAppointment = async (id) => {
+  return apiRequest(
+    () => apiClient.post(`/appointments/${id}/complete/`),
+    'Failed to mark appointment complete.'
+  );
+};
+
+export const cancelAppointment = async (id) => {
+  return apiRequest(
+    () => apiClient.post(`/appointments/${id}/cancel/`),
+    'Failed to cancel appointment.'
+  );
 };
 
 export const getDonorDetails = async (id) => {
-  const fallback = mockDonors.find((d) => d.id === id) || mockDonors[0];
-  return safeApiCall(() => apiClient.get(`/donors/${id}/`), fallback);
+  return apiRequest(
+    () => apiClient.get(`/donors/${id}/`),
+    'Failed to load donor details.'
+  );
 };
 
 export const createDonor = async (donorData) => {
-  const fallback = {
-    id: `donor-${Date.now().toString().slice(-4)}`,
-    first_name: donorData.first_name,
-    last_name: donorData.last_name,
-    national_id: donorData.national_id,
-    date_of_birth: donorData.date_of_birth,
-    gender: donorData.gender,
-    blood_group: donorData.blood_group,
-    blood_group_display: donorData.blood_group?.replace('_POSITIVE', '+').replace('_NEGATIVE', '-'),
-    phone_number: donorData.phone_number,
-    email: donorData.email,
-    city: donorData.city || 'Bengaluru',
-    last_donation_date: null,
-    is_eligible: true,
-    total_donations: 0,
-    is_permanently_deferred: false
-  };
-  return safeApiCall(() => apiClient.post('/donors/', donorData), fallback);
+  return apiRequest(
+    () => apiClient.post('/donors/', donorData),
+    'Failed to register donor.'
+  );
+};
+
+export const updateDonor = async (id, donorData) => {
+  return apiRequest(
+    () => apiClient.patch(`/donors/${id}/`, donorData),
+    'Failed to update donor.'
+  );
 };
 
 export const checkEligibility = async (donorId) => {
-  return safeApiCall(() => apiClient.get(`/donors/${donorId}/eligibility/`), {
-    is_eligible: true,
-    reason: 'Eligible to donate under standard clinical criteria.',
-  });
+  return apiRequest(
+    () => apiClient.get(`/donors/${donorId}/eligibility/`),
+    'Failed to check donor eligibility.'
+  );
+};
+
+export const getScreenings = async (filters = {}) => {
+  const data = await apiRequest(
+    () => apiClient.get('/screenings/', { params: filters }),
+    'Failed to load health screenings.'
+  );
+  return unwrapList(data);
 };
 
 export const recordScreening = async (screeningData) => {
-  return safeApiCall(() => apiClient.post('/screenings/', screeningData), { success: true, ...screeningData });
+  return apiRequest(
+    () => apiClient.post('/screenings/', screeningData),
+    'Failed to record health screening.'
+  );
 };
 
 export const getCamps = async () => {
-  const res = await safeApiCall(() => apiClient.get('/camps/'), { results: [] });
-  return res?.results || res || [];
+  const data = await apiRequest(
+    () => apiClient.get('/camps/'),
+    'Failed to load donation camps.'
+  );
+  return unwrapList(data);
 };
 
 export const createCamp = async (campData) => {
-  return safeApiCall(() => apiClient.post('/camps/', campData), { success: true, ...campData });
+  return apiRequest(
+    () => apiClient.post('/camps/', campData),
+    'Failed to create donation camp.'
+  );
 };
 
 export const getDonations = async (filters = {}) => {
-  const params = new URLSearchParams(filters).toString();
-  const url = `/donations/${params ? `?${params}` : ''}`;
-  const res = await safeApiCall(() => apiClient.get(url), { results: mockDonationsList });
-  return res?.results || res || mockDonationsList;
+  const data = await apiRequest(
+    () => apiClient.get('/donations/', { params: filters }),
+    'Failed to load donation records.'
+  );
+  return unwrapList(data);
 };
 
 export const createDonation = async (donationData) => {
-  const fallback = {
-    id: `don-${Date.now().toString().slice(-4)}`,
-    donation_number: `DIN-20261121-${Date.now().toString().slice(-4)}`,
-    donor_name: "Registered Donor",
-    blood_group: "O_POSITIVE",
-    blood_group_display: "O+",
-    donation_type: donationData.donation_type,
-    donation_type_display: "Voluntary Camp",
-    volume_ml: donationData.volume_ml || 450,
-    hemoglobin: donationData.hemoglobin || 13.5,
-    blood_pressure: donationData.blood_pressure || "120/80",
-    pulse: donationData.pulse || 72,
-    collection_date: new Date().toISOString(),
-    created_at: new Date().toISOString()
-  };
-  return safeApiCall(() => apiClient.post('/donations/', donationData), fallback);
+  return apiRequest(
+    () => apiClient.post('/donations/', donationData),
+    'Failed to record phlebotomy session.'
+  );
 };
 
 export const donorsApi = {
   getDonors,
+  getMyDonorProfile,
   getDonorDetails,
   createDonor,
+  updateDonor,
   checkEligibility,
+  getScreenings,
   recordScreening,
   getCamps,
   createCamp,

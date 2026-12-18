@@ -14,7 +14,12 @@ import {
   Cpu,
   HelpCircle,
   Bell,
-  UserCheck
+  UserCheck,
+  HeartPulse,
+  ShieldCheck,
+  Thermometer,
+  FileBarChart2,
+  Shield
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { USER_ROLES } from "../../utils/constants";
@@ -26,14 +31,28 @@ export const Sidebar = ({ isOpen, onClose }) => {
     {
       title: "Overview",
       items: [
-        { name: "Dashboard", to: "/", icon: LayoutDashboard }
+        { name: "Dashboard", to: "/", icon: LayoutDashboard },
+        { name: "Donor Portal", to: "/donor-portal", icon: HeartPulse }
       ]
     },
     {
       title: "Facilities & Registry",
       items: [
         { name: "Blood Banks", to: "/blood-banks", icon: Warehouse },
-        { name: "Hospitals", to: "/hospitals", icon: Building2 },
+        {
+          name: "Hospitals",
+          to: "/hospitals",
+          icon: Building2,
+          allowedRoles: [
+            USER_ROLES.SYSTEM_ADMIN,
+            USER_ROLES.BANK_ADMIN,
+            USER_ROLES.BANK_STAFF,
+            USER_ROLES.HOSPITAL_STAFF,
+            "SUPER_ADMIN",
+            "LAB_TECH",
+            "HOSPITAL_USER"
+          ]
+        },
         {
           name: "Donor Management",
           to: "/donors",
@@ -46,7 +65,42 @@ export const Sidebar = ({ isOpen, onClose }) => {
             "LAB_TECH"
           ]
         },
-        { name: "Donation Records", to: "/donations", icon: ClipboardList }
+        {
+          name: "Donation Records",
+          to: "/donations",
+          icon: ClipboardList,
+          allowedRoles: [
+            USER_ROLES.SYSTEM_ADMIN,
+            USER_ROLES.BANK_ADMIN,
+            USER_ROLES.BANK_STAFF,
+            "SUPER_ADMIN",
+            "LAB_TECH"
+          ]
+        },
+        {
+          name: "Clinical & TTI Lab",
+          to: "/clinical-screening",
+          icon: ShieldCheck,
+          allowedRoles: [
+            USER_ROLES.SYSTEM_ADMIN,
+            USER_ROLES.BANK_ADMIN,
+            USER_ROLES.BANK_STAFF,
+            "SUPER_ADMIN",
+            "LAB_TECH"
+          ]
+        },
+        {
+          name: "Storage & Locations",
+          to: "/storage",
+          icon: Thermometer,
+          allowedRoles: [
+            USER_ROLES.SYSTEM_ADMIN,
+            USER_ROLES.BANK_ADMIN,
+            USER_ROLES.BANK_STAFF,
+            "SUPER_ADMIN",
+            "LAB_TECH"
+          ]
+        }
       ]
     },
     {
@@ -100,10 +154,8 @@ export const Sidebar = ({ isOpen, onClose }) => {
             USER_ROLES.SYSTEM_ADMIN,
             USER_ROLES.BANK_ADMIN,
             USER_ROLES.BANK_STAFF,
-            USER_ROLES.HOSPITAL_STAFF,
             "SUPER_ADMIN",
-            "LAB_TECH",
-            "HOSPITAL_USER"
+            "LAB_TECH"
           ]
         }
       ]
@@ -150,7 +202,35 @@ export const Sidebar = ({ isOpen, onClose }) => {
     {
       title: "System & Account",
       items: [
-        { name: "Notifications", to: "/notifications", icon: Bell },
+        {
+          name: "Reports & Exports",
+          to: "/reports",
+          icon: FileBarChart2,
+          allowedRoles: [
+            USER_ROLES.SYSTEM_ADMIN,
+            USER_ROLES.BANK_ADMIN,
+            USER_ROLES.BANK_STAFF,
+            USER_ROLES.HOSPITAL_STAFF,
+            "SUPER_ADMIN",
+            "LAB_TECH",
+            "HOSPITAL_USER"
+          ]
+        },
+        {
+          name: "Admin Console",
+          to: "/admin",
+          icon: Shield,
+          allowedRoles: [
+            USER_ROLES.SYSTEM_ADMIN,
+            USER_ROLES.BANK_ADMIN,
+            "SUPER_ADMIN"
+          ]
+        },
+        {
+          name: "Notifications",
+          to: "/notifications",
+          icon: Bell
+        },
         { name: "User Profile", to: "/profile", icon: UserCheck }
       ]
     }

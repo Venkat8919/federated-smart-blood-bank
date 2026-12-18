@@ -23,7 +23,7 @@ from notifications.services import NotificationService
 from blood_transfers.models import ShortageReport, SurplusListing
 from blood_transfers.services import TransferService
 from common.models import UnitStatus, AlertSeverity, UrgencyLevel, BloodGroup, ComponentType
-from ml.explainability.shap_explainer import BloodDemandShapExplainer
+from ml.models.inference import COMPONENT_MAP, get_default_predictor
 
 
 class InventoryMonitoringService:
@@ -70,9 +70,21 @@ class InventoryMonitoringService:
             banks_qs = banks_qs.filter(id=blood_bank.id)
 
         component_types = list(BloodComponentType.objects.all())
-        explainer = BloodDemandShapExplainer.get_instance()
+        predictor = get_default_predictor()
+        from analytics.models import DemandForecastRecord
+        from analytics.services import get_or_register_model_version, resolve_reference_bank_code
+
+        predictor._get_or_load_model("fedavg_lstm")
+        primary_mv = get_or_register_model_version(
+            model_key="fedavg_lstm",
+            artifact_path=predictor.artifact_paths.get("fedavg_lstm", ""),
+            artifact_sha256=predictor.artifact_hashes.get("fedavg_lstm", ""),
+        )
+        # Lightweight per-cycle forecast cache (prevents redundant forward passes across DB rows)
+        forecast_cache = {}
 
         for bank in banks_qs:
+            ref_bank_code, _ = resolve_reference_bank_code(blood_bank=bank)
             # Sync all inventory aggregates for this bank
             for group_choice, group_display in BloodGroup.choices:
                 for comp_type in component_types:
@@ -88,10 +100,9 @@ class InventoryMonitoringService:
                             f"Minimum threshold is {cls.LOW_STOCK_THRESHOLD} units."
                         )
 
-                        # Avoid creating duplicate unresolved alert within same hour
                         existing_alert = SystemAlert.objects.filter(
                             blood_bank=bank,
-                            title__startswith=f"Low Stock: ",
+                            title__startswith="Low Stock: ",
                             title__contains=f"{group_display} {comp_type.name}",
                             is_resolved=False,
                             created_at__gte=now - timedelta(hours=6)
@@ -141,27 +152,53 @@ class InventoryMonitoringService:
                             results["expiry_alerts_generated"] += 1
                             results["alerts"].append({"id": str(exp_alert.id), "title": exp_alert.title, "severity": exp_alert.severity})
 
-                    # 4. ML Demand Prediction & Predicted Shortage Detection
-                    # Predict 7-day demand using model
-                    try:
-                        # Extract Day 1 to Day 7 predictions
-                        pred_scenario = explainer.explain_scenario(
-                            blood_bank_id=bank.code if hasattr(bank, "code") and bank.code else "BB-METRO-01",
+                    # 4. Real Federated LSTM 7-Day Demand Forecast & Predicted Shortage Detection
+                    comp_key = COMPONENT_MAP.get(comp_type.code, "PRBC")
+                    cache_key = (ref_bank_code, group_choice, comp_key)
+                    if cache_key in forecast_cache:
+                        predicted_7day_demand = forecast_cache[cache_key]
+                        fc_data = None
+                    else:
+                        fc_data = predictor.predict(
+                            blood_bank_id=ref_bank_code,
                             blood_group=group_choice,
-                            blood_component=comp_type.code,
-                            horizon_day=1
+                            blood_component=comp_key,
+                            horizon_days=7,
+                            model_type="fedavg_lstm",
                         )
-                        daily_pred = pred_scenario.get("predicted_value", 3.5)
-                        predicted_7day_demand = math.ceil(daily_pred * 7.0)
-                    except Exception:
-                        daily_pred = 3.5
-                        predicted_7day_demand = 25
+                        predicted_7day_demand = max(1, math.ceil(float(fc_data["total_predicted_float"])))
+                        forecast_cache[cache_key] = predicted_7day_demand
+                        try:
+                            DemandForecastRecord.objects.create(
+                                blood_bank=bank,
+                                model_version=primary_mv,
+                                reference_bank_code=ref_bank_code,
+                                blood_group=group_choice,
+                                component_code=comp_type.code,
+                                horizon_days=7,
+                                reference_date=now.date(),
+                                data_source=fc_data["data_source"],
+                                predicted_total_units=fc_data["total_predicted_float"],
+                                mean_daily_demand=fc_data["mean_daily_demand"],
+                                surge_risk_detected=fc_data["surge_risk_detected"],
+                                daily_predictions=fc_data["daily_forecasts"],
+                            )
+                        except Exception:
+                            pass
 
                     net_balance = available - predicted_7day_demand
 
                     # If projected demand exceeds available inventory -> PREDICTED SHORTAGE
                     if net_balance < 0:
                         deficit = abs(net_balance)
+                        # Deactivate stale surplus listing for this depleted group/component
+                        SurplusListing.objects.filter(
+                            blood_bank=bank,
+                            blood_group=group_choice,
+                            component_type=comp_type,
+                            is_active=True,
+                        ).update(is_active=False)
+
                         existing_shortage_alert = SystemAlert.objects.filter(
                             blood_bank=bank,
                             title__startswith="Predicted Shortage Alert",
@@ -175,16 +212,15 @@ class InventoryMonitoringService:
                                 blood_bank=bank,
                                 title=f"Predicted Shortage Alert: Deficit of {deficit}x {group_display} {comp_type.name} Projected",
                                 message=(
-                                    f"Machine learning demand forecasting projects a 7-day demand of {predicted_7day_demand} units, "
-                                    f"against current available stock of {available} units. "
-                                    f"Anticipated net deficit: {deficit} units. Initiating transfer recommendations."
+                                    f"Federated LSTM (FedAvg) forecasts 7-day demand of {predicted_7day_demand} units "
+                                    f"against current available stock of {available} units at {bank.name}. "
+                                    f"Anticipated net deficit: {deficit} units. Initiating DSS recommendations."
                                 ),
                                 severity=AlertSeverity.CRITICAL
                             )
                             results["predicted_shortage_alerts_generated"] += 1
                             results["alerts"].append({"id": str(shortage_alert.id), "title": shortage_alert.title, "severity": shortage_alert.severity})
 
-                        # Register or update active ShortageReport
                         shortage_report, _ = ShortageReport.objects.update_or_create(
                             blood_bank=bank,
                             blood_group=group_choice,
@@ -192,18 +228,18 @@ class InventoryMonitoringService:
                             is_active=True,
                             defaults={
                                 "units_needed": deficit,
-                                "urgency": UrgencyLevel.URGENT,
-                                "clinical_reason": f"Automated ML prediction deficit: {deficit} units needed over next 7 days."
+                                "urgency": UrgencyLevel.EMERGENCY_CODE_RED if available == 0 else UrgencyLevel.URGENT,
+                                "clinical_reason": f"FedAvg LSTM 7-day predicted deficit: {deficit} units needed (stock {available} vs forecast {predicted_7day_demand})."
                             }
                         )
 
-                        # Generate Inter-Bank Transfer Recommendations
                         recs = TransferService.generate_transfer_recommendations(
                             requesting_bank=bank,
                             blood_group=group_choice,
                             component_type=comp_type,
                             units_requested=deficit,
-                            urgency=UrgencyLevel.URGENT
+                            urgency=shortage_report.urgency,
+                            shortage_report=shortage_report,
                         )
                         if recs:
                             results["recommendations_generated"] += len(recs)
@@ -215,15 +251,23 @@ class InventoryMonitoringService:
                                 "top_recommendation": recs[0]
                             })
 
-                    # 5. Surplus Identification
-                    elif available > (predicted_7day_demand + cls.SAFETY_STOCK_BUFFER):
-                        surplus_qty = available - (predicted_7day_demand + cls.SAFETY_STOCK_BUFFER)
-                        if surplus_qty > 0:
+                    # 5. Stock Recovered -> Deactivate resolved ShortageReport; update Surplus if above buffer
+                    else:
+                        ShortageReport.objects.filter(
+                            blood_bank=bank,
+                            blood_group=group_choice,
+                            component_type=comp_type,
+                            is_active=True,
+                        ).update(is_active=False, resolved_at=now)
+
+                        if available > (predicted_7day_demand + cls.SAFETY_STOCK_BUFFER):
+                            surplus_qty = available - (predicted_7day_demand + cls.SAFETY_STOCK_BUFFER)
                             earliest = BloodUnit.objects.filter(
                                 blood_bank=bank,
                                 blood_group=group_choice,
                                 component_type=comp_type,
-                                status=UnitStatus.AVAILABLE
+                                status=UnitStatus.AVAILABLE,
+                                expiry_date__gt=now,
                             ).order_by("expiry_date").values_list("expiry_date", flat=True).first() or (now + timedelta(days=20))
 
                             SurplusListing.objects.update_or_create(
@@ -237,6 +281,13 @@ class InventoryMonitoringService:
                                 }
                             )
                             results["surplus_listings_updated"] += 1
+                        else:
+                            SurplusListing.objects.filter(
+                                blood_bank=bank,
+                                blood_group=group_choice,
+                                component_type=comp_type,
+                                is_active=True,
+                            ).update(is_active=False)
 
         return results
 

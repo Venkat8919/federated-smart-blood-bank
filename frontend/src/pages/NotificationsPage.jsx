@@ -1,61 +1,115 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
 import {
-  Bell,
   AlertTriangle,
   AlertCircle,
   Info,
   CheckCircle2,
   Clock,
-  ArrowRight
+  RefreshCw
 } from "lucide-react";
-import { getNotifications, resolveNotification } from "../api/notifications";
+import {
+  getNotifications,
+  resolveNotification,
+  getUserNotifications,
+  getNotificationChannelStatus,
+  markUserNotificationRead,
+  markAllUserNotificationsRead
+} from "../api/notifications";
+import { useAuth } from "../context/AuthContext";
 import { SearchFilterBar } from "../components/common/SearchFilterBar";
 import { LoadingSpinner } from "../components/common/LoadingSpinner";
 import { EmptyState } from "../components/common/EmptyState";
+import { ErrorAlert } from "../components/common/ErrorAlert";
 import { Badge } from "../components/common/Badge";
 import { formatDateTime } from "../utils/formatters";
 
 export const NotificationsPage = () => {
+  const { user } = useAuth();
+  const isBankOperator = [
+    "SYSTEM_ADMIN",
+    "SUPER_ADMIN",
+    "BANK_ADMIN",
+    "BANK_STAFF",
+    "LAB_TECH"
+  ].includes(user?.role);
+
+  const [tab, setTab] = useState(isBankOperator ? "alerts" : "inbox");
   const [notifications, setNotifications] = useState([]);
+  const [personalNotes, setPersonalNotes] = useState([]);
+  const [channelStatus, setChannelStatus] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [resolvingId, setResolvingId] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [severityFilter, setSeverityFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
 
-  const loadNotifications = async () => {
+  const loadNotifications = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
-      const data = await getNotifications();
-      setNotifications(data);
+      const promises = [
+        getUserNotifications(),
+        getNotificationChannelStatus().catch(() => null)
+      ];
+      if (isBankOperator) {
+        promises.push(getNotifications());
+      }
+      const [inboxData, chStatus, alertsData] = await Promise.all(promises);
+      setPersonalNotes(inboxData);
+      setChannelStatus(chStatus);
+      if (alertsData) setNotifications(alertsData);
     } catch (err) {
-      console.error(err);
+      setError(err.message || "Failed to load notifications.");
     } finally {
       setLoading(false);
+    }
+  }, [isBankOperator]);
+
+  const handleMarkRead = async (id) => {
+    try {
+      const updated = await markUserNotificationRead(id);
+      setPersonalNotes((prev) => prev.map((n) => (n.id === id ? updated : n)));
+    } catch (err) {
+      setError(err.message || "Failed to mark notification read.");
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    try {
+      await markAllUserNotificationsRead();
+      setPersonalNotes((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    } catch (err) {
+      setError(err.message || "Failed to mark all notifications read.");
     }
   };
 
   useEffect(() => {
     loadNotifications();
-  }, []);
+  }, [loadNotifications]);
 
   const handleResolve = async (id) => {
+    setResolvingId(id);
+    setError(null);
     try {
-      await resolveNotification(id);
-      setNotifications(
-        notifications.map((n) =>
-          n.id === id ? { ...n, is_resolved: true } : n
-        )
+      const updated = await resolveNotification(id);
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, ...updated, is_resolved: true } : n))
       );
     } catch (err) {
-      console.error("Failed to resolve alert", err);
+      setError(err.message || "Failed to resolve alert.");
+    } finally {
+      setResolvingId(null);
     }
   };
 
   const filtered = notifications.filter((n) => {
     const q = searchQuery.toLowerCase();
     const matchesSearch =
-      n.title?.toLowerCase().includes(q) || n.message?.toLowerCase().includes(q);
+      n.title?.toLowerCase().includes(q) ||
+      n.message?.toLowerCase().includes(q) ||
+      n.blood_bank_name?.toLowerCase().includes(q);
     const matchesSeverity =
       severityFilter === "ALL" || n.severity === severityFilter;
     const matchesStatus =
@@ -70,29 +124,120 @@ export const NotificationsPage = () => {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-black tracking-tight text-slate-900">
-          Clinical Alerts & System Notifications
-        </h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Real-time shortage warnings, expiring component chronometers & transfer dispatches.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-black tracking-tight text-slate-900">
+            Clinical Alerts & System Notifications
+          </h1>
+          <p className="text-sm text-slate-500 mt-1">
+            Live shortage warnings, expiry alerts, cold-chain breaches & transfer notifications from PostgreSQL.
+          </p>
+        </div>
+        <button
+          onClick={loadNotifications}
+          className="inline-flex items-center gap-2 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg border border-slate-300 transition"
+        >
+          <RefreshCw className="w-3.5 h-3.5" />
+          Refresh Alerts
+        </button>
       </div>
 
-      {/* Filter and Search */}
+      <ErrorAlert message={error} onDismiss={() => setError(null)} />
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-2">
+        <div className="flex gap-2">
+          {isBankOperator && (
+            <button
+              onClick={() => setTab("alerts")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
+                tab === "alerts" ? "bg-rose-600 text-white" : "bg-white border border-slate-200 text-slate-700"
+              }`}
+            >
+              Bank System Alerts ({notifications.filter((n) => !n.is_resolved).length} active)
+            </button>
+          )}
+          <button
+            onClick={() => setTab("inbox")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
+              tab === "inbox" ? "bg-rose-600 text-white" : "bg-white border border-slate-200 text-slate-700"
+            }`}
+          >
+            Personal Inbox ({personalNotes.filter((n) => !n.is_read).length} unread)
+          </button>
+        </div>
+        {channelStatus && (
+          <span className="text-[11px] font-medium text-slate-500">
+            Delivery mode: <strong className="text-slate-800">{channelStatus.default_mode}</strong>
+            {" "}(Email: {channelStatus.email_enabled ? "ON" : "OFF"}, SMS: {channelStatus.sms_enabled ? "ON" : "OFF"})
+          </span>
+        )}
+      </div>
+
+      {tab === "inbox" ? (
+        <div className="space-y-3">
+          {personalNotes.some((n) => !n.is_read) && (
+            <div className="flex justify-end">
+              <button
+                onClick={handleMarkAllRead}
+                className="px-3 py-1.5 bg-slate-900 text-white text-xs font-semibold rounded-lg"
+              >
+                Mark All Read
+              </button>
+            </div>
+          )}
+          {loading ? (
+            <LoadingSpinner message="Loading personal notifications..." />
+          ) : personalNotes.length === 0 ? (
+            <EmptyState
+              title="Inbox empty"
+              description="You have no personal notifications right now."
+            />
+          ) : (
+            personalNotes.map((n) => (
+              <div
+                key={n.id}
+                className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                  n.is_read ? "bg-slate-50 border-slate-200 opacity-80" : "bg-white border-rose-200"
+                }`}
+              >
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-bold text-slate-900">{n.title}</span>
+                    <Badge variant={n.severity === "CRITICAL" ? "danger" : n.severity === "WARNING" ? "warning" : "info"}>
+                      {n.category_display || n.category}
+                    </Badge>
+                    <span className="text-[10px] font-mono text-slate-500">{n.delivery_status}</span>
+                  </div>
+                  <p className="text-xs text-slate-600 mt-1">{n.message}</p>
+                  <p className="text-[11px] text-slate-400 mt-1">{formatDateTime(n.created_at)}</p>
+                </div>
+                {!n.is_read && (
+                  <button
+                    onClick={() => handleMarkRead(n.id)}
+                    className="px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg hover:bg-slate-100 shrink-0"
+                  >
+                    Mark Read
+                  </button>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      ) : (
+        <>
+
       <SearchFilterBar
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        searchPlaceholder="Search notifications by keyword..."
+        searchPlaceholder="Search alerts by title, message, or blood bank..."
         filters={[
           {
             value: severityFilter,
             onChange: setSeverityFilter,
             options: [
               { label: "All Severities", value: "ALL" },
-              { label: "Critical Shortage", value: "CRITICAL" },
-              { label: "Warning / Expiry", value: "WARNING" },
+              { label: "Critical", value: "CRITICAL" },
+              { label: "Warning", value: "WARNING" },
               { label: "Informational", value: "INFO" }
             ]
           },
@@ -114,11 +259,11 @@ export const NotificationsPage = () => {
       />
 
       {loading ? (
-        <LoadingSpinner message="Querying regional alert stream..." />
+        <LoadingSpinner message="Querying live alert stream..." />
       ) : filtered.length === 0 ? (
         <EmptyState
           title="No alerts found"
-          description="There are currently no active alerts matching your criteria."
+          description="There are currently no system alerts matching your criteria."
         />
       ) : (
         <div className="space-y-3">
@@ -159,18 +304,19 @@ export const NotificationsPage = () => {
                   </div>
 
                   <div>
-                    <div className="flex items-center gap-2">
-                      <h4 className="text-sm font-bold text-slate-900">
-                        {item.title}
-                      </h4>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h4 className="text-sm font-bold text-slate-900">{item.title}</h4>
                       <Badge variant={isCritical ? "danger" : isWarning ? "warning" : "info"}>
-                        {item.severity}
+                        {item.severity_display || item.severity}
                       </Badge>
+                      {item.blood_bank_name && (
+                        <span className="text-[11px] font-medium text-slate-500">
+                          {item.blood_bank_name}
+                        </span>
+                      )}
                     </div>
 
-                    <p className="text-xs text-slate-600 mt-1">
-                      {item.message}
-                    </p>
+                    <p className="text-xs text-slate-600 mt-1">{item.message}</p>
 
                     <div className="flex items-center gap-4 text-[11px] text-slate-400 mt-2">
                       <span className="flex items-center gap-1">
@@ -194,9 +340,10 @@ export const NotificationsPage = () => {
                   {!item.is_resolved ? (
                     <button
                       onClick={() => handleResolve(item.id)}
-                      className="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-lg border border-slate-300 transition"
+                      disabled={resolvingId === item.id}
+                      className="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-lg border border-slate-300 transition disabled:opacity-50"
                     >
-                      Acknowledge & Resolve
+                      {resolvingId === item.id ? "Resolving..." : "Acknowledge & Resolve"}
                     </button>
                   ) : (
                     <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
@@ -209,6 +356,8 @@ export const NotificationsPage = () => {
             );
           })}
         </div>
+      )}
+        </>
       )}
     </div>
   );

@@ -1,0 +1,2740 @@
+{
+  "generated_at": "2026-12-18T17:41:35.701668Z",
+  "dataset_label": "SYNTHETIC_BENCHMARK",
+  "dataset_path": "ml/data/processed/test.csv",
+  "split_dates": {
+    "train_start": "2024-01-31",
+    "train_end": "2026-03-31",
+    "val_start": "2026-04-01",
+    "val_end": "2026-08-31",
+    "test_start": "2026-09-01",
+    "test_end": "2026-11-20"
+  },
+  "note": "All metrics computed strictly from real loaded checkpoints on held-out synthetic test windows. MAPE is masked strictly to y_true > 0.",
+  "horizons": {
+    "7": {
+      "fedavg_lstm": {
+        "mae": 1.508,
+        "rmse": 3.089,
+        "mape_percent": 40.0,
+        "mape_valid_count": 22949,
+        "wape_percent": 41.67,
+        "r2_score": 0.8302,
+        "horizon_days": 7,
+        "sample_count": 5400,
+        "per_step_metrics": {
+          "day_1": {
+            "mae": 1.501,
+            "rmse": 2.96,
+            "wape": 41.66,
+            "mape_percent": 40.06,
+            "mape_valid_count": 3296,
+            "r2_score": 0.8385
+          },
+          "day_2": {
+            "mae": 1.491,
+            "rmse": 3.026,
+            "wape": 42.09,
+            "mape_percent": 38.01,
+            "mape_valid_count": 3261,
+            "r2_score": 0.8293
+          },
+          "day_3": {
+            "mae": 1.467,
+            "rmse": 2.937,
+            "wape": 41.32,
+            "mape_percent": 39.3,
+            "mape_valid_count": 3259,
+            "r2_score": 0.8396
+          },
+          "day_4": {
+            "mae": 1.477,
+            "rmse": 2.886,
+            "wape": 40.9,
+            "mape_percent": 41.25,
+            "mape_valid_count": 3272,
+            "r2_score": 0.8491
+          },
+          "day_5": {
+            "mae": 1.519,
+            "rmse": 3.252,
+            "wape": 41.19,
+            "mape_percent": 39.66,
+            "mape_valid_count": 3295,
+            "r2_score": 0.8211
+          },
+          "day_6": {
+            "mae": 1.534,
+            "rmse": 3.303,
+            "wape": 41.64,
+            "mape_percent": 39.41,
+            "mape_valid_count": 3293,
+            "r2_score": 0.8149
+          },
+          "day_7": {
+            "mae": 1.566,
+            "rmse": 3.227,
+            "wape": 42.88,
+            "mape_percent": 42.28,
+            "mape_valid_count": 3273,
+            "r2_score": 0.8215
+          }
+        },
+        "inference_time_sec": 0.15,
+        "artifact_sha256": "e5873393ad6dbd8423bc423ddb039d6e1cb3360c8a7998d918c7c10641b0a50b",
+        "artifact_path": "C:\\Users\\venka\\Desktop\\smartbloodbank\\federated\\checkpoints\\global_fedavg_lstm.pt",
+        "forecast_mode": "DIRECT_7D"
+      },
+      "lstm": {
+        "mae": 1.36,
+        "rmse": 2.526,
+        "mape_percent": 38.42,
+        "mape_valid_count": 22949,
+        "wape_percent": 37.58,
+        "r2_score": 0.8864,
+        "horizon_days": 7,
+        "sample_count": 5400,
+        "per_step_metrics": {
+          "day_1": {
+            "mae": 1.33,
+            "rmse": 2.384,
+            "wape": 36.9,
+            "mape_percent": 39.53,
+            "mape_valid_count": 3296,
+            "r2_score": 0.8952
+          },
+          "day_2": {
+            "mae": 1.405,
+            "rmse": 2.449,
+            "wape": 39.67,
+            "mape_percent": 38.66,
+            "mape_valid_count": 3261,
+            "r2_score": 0.8882
+          },
+          "day_3": {
+            "mae": 1.4,
+            "rmse": 2.48,
+            "wape": 39.41,
+            "mape_percent": 36.92,
+            "mape_valid_count": 3259,
+            "r2_score": 0.8857
+          },
+          "day_4": {
+            "mae": 1.337,
+            "rmse": 2.406,
+            "wape": 37.01,
+            "mape_percent": 38.49,
+            "mape_valid_count": 3272,
+            "r2_score": 0.8952
+          },
+          "day_5": {
+            "mae": 1.344,
+            "rmse": 2.629,
+            "wape": 36.46,
+            "mape_percent": 38.13,
+            "mape_valid_count": 3295,
+            "r2_score": 0.8831
+          },
+          "day_6": {
+            "mae": 1.369,
+            "rmse": 2.66,
+            "wape": 37.17,
+            "mape_percent": 37.88,
+            "mape_valid_count": 3293,
+            "r2_score": 0.88
+          },
+          "day_7": {
+            "mae": 1.334,
+            "rmse": 2.659,
+            "wape": 36.54,
+            "mape_percent": 39.32,
+            "mape_valid_count": 3273,
+            "r2_score": 0.8788
+          }
+        },
+        "inference_time_sec": 0.12,
+        "artifact_sha256": "ceb94b558f784a11f02fd9a76c844b129b454008d9c4a137916f16ca9a219f68",
+        "artifact_path": "C:\\Users\\venka\\Desktop\\smartbloodbank\\ml\\models\\checkpoints\\lstm_model.pt",
+        "forecast_mode": "DIRECT_7D"
+      },
+      "gru": {
+        "mae": 1.275,
+        "rmse": 2.452,
+        "mape_percent": 45.12,
+        "mape_valid_count": 22949,
+        "wape_percent": 35.22,
+        "r2_score": 0.893,
+        "horizon_days": 7,
+        "sample_count": 5400,
+        "per_step_metrics": {
+          "day_1": {
+            "mae": 1.271,
+            "rmse": 2.327,
+            "wape": 35.26,
+            "mape_percent": 45.79,
+            "mape_valid_count": 3296,
+            "r2_score": 0.9002
+          },
+          "day_2": {
+            "mae": 1.259,
+            "rmse": 2.331,
+            "wape": 35.54,
+            "mape_percent": 44.85,
+            "mape_valid_count": 3261,
+            "r2_score": 0.8987
+          },
+          "day_3": {
+            "mae": 1.259,
+            "rmse": 2.343,
+            "wape": 35.45,
+            "mape_percent": 46.53,
+            "mape_valid_count": 3259,
+            "r2_score": 0.898
+          },
+          "day_4": {
+            "mae": 1.274,
+            "rmse": 2.355,
+            "wape": 35.29,
+            "mape_percent": 45.18,
+            "mape_valid_count": 3272,
+            "r2_score": 0.8996
+          },
+          "day_5": {
+            "mae": 1.291,
+            "rmse": 2.591,
+            "wape": 35.01,
+            "mape_percent": 44.4,
+            "mape_valid_count": 3295,
+            "r2_score": 0.8864
+          },
+          "day_6": {
+            "mae": 1.288,
+            "rmse": 2.595,
+            "wape": 34.96,
+            "mape_percent": 44.85,
+            "mape_valid_count": 3293,
+            "r2_score": 0.8857
+          },
+          "day_7": {
+            "mae": 1.282,
+            "rmse": 2.601,
+            "wape": 35.09,
+            "mape_percent": 44.24,
+            "mape_valid_count": 3273,
+            "r2_score": 0.8841
+          }
+        },
+        "inference_time_sec": 0.19,
+        "artifact_sha256": "2b891f1a4cc7f7495efec9b4ce5ba7b7cf4b73446858b782b1d1d09d18d54004",
+        "artifact_path": "C:\\Users\\venka\\Desktop\\smartbloodbank\\ml\\models\\checkpoints\\gru_model.pt",
+        "forecast_mode": "DIRECT_7D"
+      },
+      "xgboost": {
+        "mae": 1.294,
+        "rmse": 2.519,
+        "mape_percent": 47.03,
+        "mape_valid_count": 22949,
+        "wape_percent": 35.76,
+        "r2_score": 0.8871,
+        "horizon_days": 7,
+        "sample_count": 5400,
+        "per_step_metrics": {
+          "day_1": {
+            "mae": 1.301,
+            "rmse": 2.436,
+            "wape": 36.1,
+            "mape_percent": 47.28,
+            "mape_valid_count": 3296,
+            "r2_score": 0.8906
+          },
+          "day_2": {
+            "mae": 1.266,
+            "rmse": 2.405,
+            "wape": 35.74,
+            "mape_percent": 47.22,
+            "mape_valid_count": 3261,
+            "r2_score": 0.8922
+          },
+          "day_3": {
+            "mae": 1.283,
+            "rmse": 2.416,
+            "wape": 36.11,
+            "mape_percent": 47.26,
+            "mape_valid_count": 3259,
+            "r2_score": 0.8915
+          },
+          "day_4": {
+            "mae": 1.282,
+            "rmse": 2.411,
+            "wape": 35.51,
+            "mape_percent": 47.02,
+            "mape_valid_count": 3272,
+            "r2_score": 0.8947
+          },
+          "day_5": {
+            "mae": 1.306,
+            "rmse": 2.642,
+            "wape": 35.42,
+            "mape_percent": 46.59,
+            "mape_valid_count": 3295,
+            "r2_score": 0.8819
+          },
+          "day_6": {
+            "mae": 1.321,
+            "rmse": 2.668,
+            "wape": 35.86,
+            "mape_percent": 46.94,
+            "mape_valid_count": 3293,
+            "r2_score": 0.8792
+          },
+          "day_7": {
+            "mae": 1.3,
+            "rmse": 2.633,
+            "wape": 35.61,
+            "mape_percent": 46.9,
+            "mape_valid_count": 3273,
+            "r2_score": 0.8812
+          }
+        },
+        "inference_time_sec": 0.03,
+        "artifact_sha256": "d9d1f455373d4075a29d0bf18e787d0dee8e3cd431791cd8b6da622e1763965e",
+        "artifact_path": "C:\\Users\\venka\\Desktop\\smartbloodbank\\ml\\models\\checkpoints\\xgboost_model.pkl",
+        "forecast_mode": "DIRECT_7D"
+      },
+      "ma7": {
+        "mae": 1.842,
+        "rmse": 3.819,
+        "mape_percent": 68.16,
+        "mape_valid_count": 22949,
+        "wape_percent": 50.89,
+        "r2_score": 0.7404,
+        "horizon_days": 7,
+        "sample_count": 5400,
+        "per_step_metrics": {
+          "day_1": {
+            "mae": 1.842,
+            "rmse": 3.734,
+            "wape": 51.12,
+            "mape_percent": 67.71,
+            "mape_valid_count": 3296,
+            "r2_score": 0.7431
+          },
+          "day_2": {
+            "mae": 1.861,
+            "rmse": 3.79,
+            "wape": 52.52,
+            "mape_percent": 70.1,
+            "mape_valid_count": 3261,
+            "r2_score": 0.7322
+          },
+          "day_3": {
+            "mae": 1.862,
+            "rmse": 3.789,
+            "wape": 52.42,
+            "mape_percent": 69.83,
+            "mape_valid_count": 3259,
+            "r2_score": 0.7331
+          },
+          "day_4": {
+            "mae": 1.844,
+            "rmse": 3.743,
+            "wape": 51.06,
+            "mape_percent": 68.5,
+            "mape_valid_count": 3272,
+            "r2_score": 0.7463
+          },
+          "day_5": {
+            "mae": 1.828,
+            "rmse": 3.877,
+            "wape": 49.57,
+            "mape_percent": 66.76,
+            "mape_valid_count": 3295,
+            "r2_score": 0.7457
+          },
+          "day_6": {
+            "mae": 1.831,
+            "rmse": 3.9,
+            "wape": 49.71,
+            "mape_percent": 66.86,
+            "mape_valid_count": 3293,
+            "r2_score": 0.742
+          },
+          "day_7": {
+            "mae": 1.825,
+            "rmse": 3.896,
+            "wape": 49.97,
+            "mape_percent": 67.4,
+            "mape_valid_count": 3273,
+            "r2_score": 0.7399
+          }
+        },
+        "forecast_mode": "BASELINE_CONSTANT_MA7"
+      },
+      "naive_lag1": {
+        "mae": 2.389,
+        "rmse": 5.192,
+        "mape_percent": 88.44,
+        "mape_valid_count": 22949,
+        "wape_percent": 66.02,
+        "r2_score": 0.5203,
+        "horizon_days": 7,
+        "sample_count": 5400,
+        "per_step_metrics": {
+          "day_1": {
+            "mae": 2.628,
+            "rmse": 5.569,
+            "wape": 72.92,
+            "mape_percent": 93.64,
+            "mape_valid_count": 3296,
+            "r2_score": 0.4284
+          },
+          "day_2": {
+            "mae": 2.813,
+            "rmse": 6.132,
+            "wape": 79.4,
+            "mape_percent": 102.95,
+            "mape_valid_count": 3261,
+            "r2_score": 0.299
+          },
+          "day_3": {
+            "mae": 2.853,
+            "rmse": 6.212,
+            "wape": 80.33,
+            "mape_percent": 103.32,
+            "mape_valid_count": 3259,
+            "r2_score": 0.2825
+          },
+          "day_4": {
+            "mae": 2.662,
+            "rmse": 5.625,
+            "wape": 73.72,
+            "mape_percent": 98.45,
+            "mape_valid_count": 3272,
+            "r2_score": 0.4272
+          },
+          "day_5": {
+            "mae": 2.04,
+            "rmse": 4.237,
+            "wape": 55.32,
+            "mape_percent": 78.52,
+            "mape_valid_count": 3295,
+            "r2_score": 0.6964
+          },
+          "day_6": {
+            "mae": 1.649,
+            "rmse": 3.455,
+            "wape": 44.76,
+            "mape_percent": 65.16,
+            "mape_valid_count": 3293,
+            "r2_score": 0.7975
+          },
+          "day_7": {
+            "mae": 2.079,
+            "rmse": 4.467,
+            "wape": 56.92,
+            "mape_percent": 77.35,
+            "mape_valid_count": 3273,
+            "r2_score": 0.658
+          }
+        },
+        "forecast_mode": "BASELINE_PERSISTENCE_LAG1"
+      }
+    },
+    "14": {
+      "fedavg_lstm": {
+        "mae": 1.554,
+        "rmse": 3.789,
+        "mape_percent": 36.71,
+        "mape_valid_count": 990,
+        "wape_percent": 43.88,
+        "r2_score": 0.7604,
+        "horizon_days": 14,
+        "sample_count": 120,
+        "per_step_metrics": {
+          "day_1": {
+            "mae": 1.025,
+            "rmse": 1.393,
+            "wape": 71.13,
+            "mape_percent": 56.97,
+            "mape_valid_count": 54,
+            "r2_score": 0.7292
+          },
+          "day_2": {
+            "mae": 1.023,
+            "rmse": 1.536,
+            "wape": 68.59,
+            "mape_percent": 42.16,
+            "mape_valid_count": 53,
+            "r2_score": 0.7416
+          },
+          "day_3": {
+            "mae": 1.549,
+            "rmse": 2.683,
+            "wape": 39.29,
+            "mape_percent": 34.63,
+            "mape_valid_count": 73,
+            "r2_score": 0.867
+          },
+          "day_4": {
+            "mae": 1.473,
+            "rmse": 2.489,
+            "wape": 29.7,
+            "mape_percent": 33.23,
+            "mape_valid_count": 87,
+            "r2_score": 0.9144
+          },
+          "day_5": {
+            "mae": 1.937,
+            "rmse": 3.699,
+            "wape": 38.04,
+            "mape_percent": 34.63,
+            "mape_valid_count": 83,
+            "r2_score": 0.8438
+          },
+          "day_6": {
+            "mae": 1.626,
+            "rmse": 3.008,
+            "wape": 35.67,
+            "mape_percent": 38.93,
+            "mape_valid_count": 85,
+            "r2_score": 0.879
+          },
+          "day_7": {
+            "mae": 1.365,
+            "rmse": 2.126,
+            "wape": 38.0,
+            "mape_percent": 35.62,
+            "mape_valid_count": 81,
+            "r2_score": 0.8756
+          },
+          "day_8": {
+            "mae": 1.102,
+            "rmse": 1.928,
+            "wape": 75.11,
+            "mape_percent": 34.94,
+            "mape_valid_count": 51,
+            "r2_score": 0.6153
+          },
+          "day_9": {
+            "mae": 1.301,
+            "rmse": 3.524,
+            "wape": 76.88,
+            "mape_percent": 43.51,
+            "mape_valid_count": 48,
+            "r2_score": 0.4608
+          },
+          "day_10": {
+            "mae": 1.774,
+            "rmse": 3.571,
+            "wape": 42.07,
+            "mape_percent": 35.44,
+            "mape_valid_count": 79,
+            "r2_score": 0.786
+          },
+          "day_11": {
+            "mae": 1.748,
+            "rmse": 3.269,
+            "wape": 39.06,
+            "mape_percent": 34.15,
+            "mape_valid_count": 76,
+            "r2_score": 0.8617
+          },
+          "day_12": {
+            "mae": 2.478,
+            "rmse": 9.773,
+            "wape": 51.09,
+            "mape_percent": 34.97,
+            "mape_valid_count": 73,
+            "r2_score": 0.4876
+          },
+          "day_13": {
+            "mae": 1.732,
+            "rmse": 3.24,
+            "wape": 40.12,
+            "mape_percent": 29.75,
+            "mape_valid_count": 76,
+            "r2_score": 0.8378
+          },
+          "day_14": {
+            "mae": 1.627,
+            "rmse": 3.244,
+            "wape": 46.49,
+            "mape_percent": 34.77,
+            "mape_valid_count": 71,
+            "r2_score": 0.7952
+          }
+        },
+        "inference_time_sec": 0.91,
+        "forecast_mode": "ITERATIVE_AUTOREGRESSIVE_ROLLOUT",
+        "eval_note": "1 origin window per series across 120 synthetic bank/group/component series (T=30 lookback -> H=14 recursive rollout)."
+      },
+      "lstm": {
+        "mae": 1.36,
+        "rmse": 3.102,
+        "mape_percent": 35.04,
+        "mape_valid_count": 990,
+        "wape_percent": 38.4,
+        "r2_score": 0.8394,
+        "horizon_days": 14,
+        "sample_count": 120,
+        "per_step_metrics": {
+          "day_1": {
+            "mae": 0.962,
+            "rmse": 1.399,
+            "wape": 66.74,
+            "mape_percent": 55.1,
+            "mape_valid_count": 54,
+            "r2_score": 0.7268
+          },
+          "day_2": {
+            "mae": 1.033,
+            "rmse": 1.392,
+            "wape": 69.26,
+            "mape_percent": 40.16,
+            "mape_valid_count": 53,
+            "r2_score": 0.7878
+          },
+          "day_3": {
+            "mae": 1.437,
+            "rmse": 2.179,
+            "wape": 36.45,
+            "mape_percent": 32.12,
+            "mape_valid_count": 73,
+            "r2_score": 0.9123
+          },
+          "day_4": {
+            "mae": 1.409,
+            "rmse": 2.623,
+            "wape": 28.42,
+            "mape_percent": 25.85,
+            "mape_valid_count": 87,
+            "r2_score": 0.9049
+          },
+          "day_5": {
+            "mae": 1.587,
+            "rmse": 2.706,
+            "wape": 31.16,
+            "mape_percent": 32.94,
+            "mape_valid_count": 83,
+            "r2_score": 0.9164
+          },
+          "day_6": {
+            "mae": 1.306,
+            "rmse": 1.913,
+            "wape": 28.65,
+            "mape_percent": 37.16,
+            "mape_valid_count": 85,
+            "r2_score": 0.9511
+          },
+          "day_7": {
+            "mae": 1.229,
+            "rmse": 2.515,
+            "wape": 34.21,
+            "mape_percent": 35.89,
+            "mape_valid_count": 81,
+            "r2_score": 0.8258
+          },
+          "day_8": {
+            "mae": 1.0,
+            "rmse": 1.758,
+            "wape": 68.21,
+            "mape_percent": 43.18,
+            "mape_valid_count": 51,
+            "r2_score": 0.6803
+          },
+          "day_9": {
+            "mae": 1.202,
+            "rmse": 2.683,
+            "wape": 71.06,
+            "mape_percent": 41.56,
+            "mape_valid_count": 48,
+            "r2_score": 0.6875
+          },
+          "day_10": {
+            "mae": 1.534,
+            "rmse": 2.434,
+            "wape": 36.37,
+            "mape_percent": 32.96,
+            "mape_valid_count": 79,
+            "r2_score": 0.9006
+          },
+          "day_11": {
+            "mae": 1.476,
+            "rmse": 2.396,
+            "wape": 32.98,
+            "mape_percent": 28.24,
+            "mape_valid_count": 76,
+            "r2_score": 0.9257
+          },
+          "day_12": {
+            "mae": 2.158,
+            "rmse": 8.381,
+            "wape": 44.49,
+            "mape_percent": 33.76,
+            "mape_valid_count": 73,
+            "r2_score": 0.6231
+          },
+          "day_13": {
+            "mae": 1.342,
+            "rmse": 1.895,
+            "wape": 31.08,
+            "mape_percent": 28.88,
+            "mape_valid_count": 76,
+            "r2_score": 0.9445
+          },
+          "day_14": {
+            "mae": 1.368,
+            "rmse": 2.468,
+            "wape": 39.1,
+            "mape_percent": 36.44,
+            "mape_valid_count": 71,
+            "r2_score": 0.8815
+          }
+        },
+        "inference_time_sec": 0.98,
+        "forecast_mode": "ITERATIVE_AUTOREGRESSIVE_ROLLOUT",
+        "eval_note": "1 origin window per series across 120 synthetic bank/group/component series (T=30 lookback -> H=14 recursive rollout)."
+      },
+      "gru": {
+        "mae": 1.299,
+        "rmse": 3.15,
+        "mape_percent": 42.68,
+        "mape_valid_count": 990,
+        "wape_percent": 36.66,
+        "r2_score": 0.8344,
+        "horizon_days": 14,
+        "sample_count": 120,
+        "per_step_metrics": {
+          "day_1": {
+            "mae": 0.927,
+            "rmse": 1.506,
+            "wape": 64.33,
+            "mape_percent": 66.77,
+            "mape_valid_count": 54,
+            "r2_score": 0.6835
+          },
+          "day_2": {
+            "mae": 0.844,
+            "rmse": 1.265,
+            "wape": 56.56,
+            "mape_percent": 48.74,
+            "mape_valid_count": 53,
+            "r2_score": 0.8248
+          },
+          "day_3": {
+            "mae": 1.336,
+            "rmse": 2.168,
+            "wape": 33.89,
+            "mape_percent": 43.43,
+            "mape_valid_count": 73,
+            "r2_score": 0.9132
+          },
+          "day_4": {
+            "mae": 1.365,
+            "rmse": 2.448,
+            "wape": 27.53,
+            "mape_percent": 38.11,
+            "mape_valid_count": 87,
+            "r2_score": 0.9172
+          },
+          "day_5": {
+            "mae": 1.617,
+            "rmse": 2.721,
+            "wape": 31.75,
+            "mape_percent": 38.87,
+            "mape_valid_count": 83,
+            "r2_score": 0.9155
+          },
+          "day_6": {
+            "mae": 1.31,
+            "rmse": 1.94,
+            "wape": 28.73,
+            "mape_percent": 43.34,
+            "mape_valid_count": 85,
+            "r2_score": 0.9497
+          },
+          "day_7": {
+            "mae": 1.234,
+            "rmse": 2.326,
+            "wape": 34.36,
+            "mape_percent": 43.56,
+            "mape_valid_count": 81,
+            "r2_score": 0.8511
+          },
+          "day_8": {
+            "mae": 0.907,
+            "rmse": 1.465,
+            "wape": 61.84,
+            "mape_percent": 47.54,
+            "mape_valid_count": 51,
+            "r2_score": 0.778
+          },
+          "day_9": {
+            "mae": 1.011,
+            "rmse": 2.969,
+            "wape": 59.77,
+            "mape_percent": 43.03,
+            "mape_valid_count": 48,
+            "r2_score": 0.6172
+          },
+          "day_10": {
+            "mae": 1.53,
+            "rmse": 2.887,
+            "wape": 36.29,
+            "mape_percent": 44.4,
+            "mape_valid_count": 79,
+            "r2_score": 0.8602
+          },
+          "day_11": {
+            "mae": 1.424,
+            "rmse": 2.369,
+            "wape": 31.82,
+            "mape_percent": 37.16,
+            "mape_valid_count": 76,
+            "r2_score": 0.9274
+          },
+          "day_12": {
+            "mae": 2.089,
+            "rmse": 8.528,
+            "wape": 43.07,
+            "mape_percent": 36.98,
+            "mape_valid_count": 73,
+            "r2_score": 0.6097
+          },
+          "day_13": {
+            "mae": 1.359,
+            "rmse": 2.067,
+            "wape": 31.48,
+            "mape_percent": 37.49,
+            "mape_valid_count": 76,
+            "r2_score": 0.934
+          },
+          "day_14": {
+            "mae": 1.229,
+            "rmse": 2.426,
+            "wape": 35.1,
+            "mape_percent": 39.03,
+            "mape_valid_count": 71,
+            "r2_score": 0.8855
+          }
+        },
+        "inference_time_sec": 1.26,
+        "forecast_mode": "ITERATIVE_AUTOREGRESSIVE_ROLLOUT",
+        "eval_note": "1 origin window per series across 120 synthetic bank/group/component series (T=30 lookback -> H=14 recursive rollout)."
+      },
+      "xgboost": {
+        "mae": 1.269,
+        "rmse": 2.928,
+        "mape_percent": 43.89,
+        "mape_valid_count": 990,
+        "wape_percent": 35.82,
+        "r2_score": 0.8569,
+        "horizon_days": 14,
+        "sample_count": 120,
+        "per_step_metrics": {
+          "day_1": {
+            "mae": 0.939,
+            "rmse": 1.715,
+            "wape": 65.11,
+            "mape_percent": 68.68,
+            "mape_valid_count": 54,
+            "r2_score": 0.5892
+          },
+          "day_2": {
+            "mae": 0.792,
+            "rmse": 1.29,
+            "wape": 53.07,
+            "mape_percent": 55.78,
+            "mape_valid_count": 53,
+            "r2_score": 0.8178
+          },
+          "day_3": {
+            "mae": 1.359,
+            "rmse": 2.169,
+            "wape": 34.49,
+            "mape_percent": 43.11,
+            "mape_valid_count": 73,
+            "r2_score": 0.9131
+          },
+          "day_4": {
+            "mae": 1.387,
+            "rmse": 2.486,
+            "wape": 27.97,
+            "mape_percent": 35.35,
+            "mape_valid_count": 87,
+            "r2_score": 0.9146
+          },
+          "day_5": {
+            "mae": 1.528,
+            "rmse": 2.503,
+            "wape": 30.0,
+            "mape_percent": 39.69,
+            "mape_valid_count": 83,
+            "r2_score": 0.9285
+          },
+          "day_6": {
+            "mae": 1.247,
+            "rmse": 1.786,
+            "wape": 27.36,
+            "mape_percent": 41.58,
+            "mape_valid_count": 85,
+            "r2_score": 0.9573
+          },
+          "day_7": {
+            "mae": 1.239,
+            "rmse": 2.485,
+            "wape": 34.49,
+            "mape_percent": 42.63,
+            "mape_valid_count": 81,
+            "r2_score": 0.83
+          },
+          "day_8": {
+            "mae": 0.874,
+            "rmse": 1.495,
+            "wape": 59.59,
+            "mape_percent": 52.0,
+            "mape_valid_count": 51,
+            "r2_score": 0.7686
+          },
+          "day_9": {
+            "mae": 0.97,
+            "rmse": 2.731,
+            "wape": 57.32,
+            "mape_percent": 51.64,
+            "mape_valid_count": 48,
+            "r2_score": 0.6761
+          },
+          "day_10": {
+            "mae": 1.377,
+            "rmse": 2.44,
+            "wape": 32.65,
+            "mape_percent": 43.65,
+            "mape_valid_count": 79,
+            "r2_score": 0.9001
+          },
+          "day_11": {
+            "mae": 1.371,
+            "rmse": 2.025,
+            "wape": 30.64,
+            "mape_percent": 37.97,
+            "mape_valid_count": 76,
+            "r2_score": 0.9469
+          },
+          "day_12": {
+            "mae": 2.031,
+            "rmse": 7.625,
+            "wape": 41.87,
+            "mape_percent": 42.08,
+            "mape_valid_count": 73,
+            "r2_score": 0.6881
+          },
+          "day_13": {
+            "mae": 1.15,
+            "rmse": 1.619,
+            "wape": 26.65,
+            "mape_percent": 34.95,
+            "mape_valid_count": 76,
+            "r2_score": 0.9595
+          },
+          "day_14": {
+            "mae": 1.503,
+            "rmse": 2.901,
+            "wape": 42.95,
+            "mape_percent": 43.46,
+            "mape_valid_count": 71,
+            "r2_score": 0.8363
+          }
+        },
+        "inference_time_sec": 2.01,
+        "forecast_mode": "ITERATIVE_AUTOREGRESSIVE_ROLLOUT",
+        "eval_note": "1 origin window per series across 120 synthetic bank/group/component series (T=30 lookback -> H=14 recursive rollout)."
+      },
+      "ma7": {
+        "mae": 1.803,
+        "rmse": 4.09,
+        "mape_percent": 67.47,
+        "mape_valid_count": 990,
+        "wape_percent": 50.89,
+        "r2_score": 0.7208,
+        "horizon_days": 14,
+        "sample_count": 120,
+        "per_step_metrics": {
+          "day_1": {
+            "mae": 2.398,
+            "rmse": 5.118,
+            "wape": 166.31,
+            "mape_percent": 170.19,
+            "mape_valid_count": 54,
+            "r2_score": -2.6565
+          },
+          "day_2": {
+            "mae": 2.295,
+            "rmse": 4.662,
+            "wape": 153.87,
+            "mape_percent": 139.12,
+            "mape_valid_count": 53,
+            "r2_score": -1.3792
+          },
+          "day_3": {
+            "mae": 1.481,
+            "rmse": 2.376,
+            "wape": 37.57,
+            "mape_percent": 49.61,
+            "mape_valid_count": 73,
+            "r2_score": 0.8957
+          },
+          "day_4": {
+            "mae": 1.821,
+            "rmse": 3.274,
+            "wape": 36.73,
+            "mape_percent": 45.95,
+            "mape_valid_count": 87,
+            "r2_score": 0.8518
+          },
+          "day_5": {
+            "mae": 1.926,
+            "rmse": 3.655,
+            "wape": 37.83,
+            "mape_percent": 45.73,
+            "mape_valid_count": 83,
+            "r2_score": 0.8474
+          },
+          "day_6": {
+            "mae": 1.588,
+            "rmse": 2.756,
+            "wape": 34.84,
+            "mape_percent": 45.89,
+            "mape_valid_count": 85,
+            "r2_score": 0.8984
+          },
+          "day_7": {
+            "mae": 1.324,
+            "rmse": 2.753,
+            "wape": 36.86,
+            "mape_percent": 48.6,
+            "mape_valid_count": 81,
+            "r2_score": 0.7914
+          },
+          "day_8": {
+            "mae": 2.38,
+            "rmse": 4.799,
+            "wape": 162.26,
+            "mape_percent": 133.2,
+            "mape_valid_count": 51,
+            "r2_score": -1.3831
+          },
+          "day_9": {
+            "mae": 2.117,
+            "rmse": 4.106,
+            "wape": 125.12,
+            "mape_percent": 148.85,
+            "mape_valid_count": 48,
+            "r2_score": 0.268
+          },
+          "day_10": {
+            "mae": 1.487,
+            "rmse": 2.474,
+            "wape": 35.26,
+            "mape_percent": 47.3,
+            "mape_valid_count": 79,
+            "r2_score": 0.8973
+          },
+          "day_11": {
+            "mae": 1.657,
+            "rmse": 3.003,
+            "wape": 37.03,
+            "mape_percent": 45.86,
+            "mape_valid_count": 76,
+            "r2_score": 0.8833
+          },
+          "day_12": {
+            "mae": 2.204,
+            "rmse": 8.805,
+            "wape": 45.43,
+            "mape_percent": 46.85,
+            "mape_valid_count": 73,
+            "r2_score": 0.584
+          },
+          "day_13": {
+            "mae": 1.418,
+            "rmse": 2.286,
+            "wape": 32.85,
+            "mape_percent": 43.27,
+            "mape_valid_count": 76,
+            "r2_score": 0.9192
+          },
+          "day_14": {
+            "mae": 1.142,
+            "rmse": 1.903,
+            "wape": 32.62,
+            "mape_percent": 43.82,
+            "mape_valid_count": 71,
+            "r2_score": 0.9296
+          }
+        },
+        "inference_time_sec": 0.72,
+        "forecast_mode": "BASELINE_CONSTANT",
+        "eval_note": "1 origin window per series across 120 synthetic bank/group/component series (T=30 lookback -> H=14 recursive rollout)."
+      },
+      "naive_lag1": {
+        "mae": 2.285,
+        "rmse": 5.017,
+        "mape_percent": 93.66,
+        "mape_valid_count": 990,
+        "wape_percent": 64.51,
+        "r2_score": 0.58,
+        "horizon_days": 14,
+        "sample_count": 120,
+        "per_step_metrics": {
+          "day_1": {
+            "mae": 3.2,
+            "rmse": 7.465,
+            "wape": 221.97,
+            "mape_percent": 227.62,
+            "mape_valid_count": 54,
+            "r2_score": -6.7804
+          },
+          "day_2": {
+            "mae": 3.15,
+            "rmse": 7.051,
+            "wape": 211.17,
+            "mape_percent": 203.55,
+            "mape_valid_count": 53,
+            "r2_score": -4.4435
+          },
+          "day_3": {
+            "mae": 2.133,
+            "rmse": 3.571,
+            "wape": 54.12,
+            "mape_percent": 63.7,
+            "mape_valid_count": 73,
+            "r2_score": 0.7645
+          },
+          "day_4": {
+            "mae": 1.917,
+            "rmse": 3.526,
+            "wape": 38.66,
+            "mape_percent": 60.08,
+            "mape_valid_count": 87,
+            "r2_score": 0.8281
+          },
+          "day_5": {
+            "mae": 1.7,
+            "rmse": 2.983,
+            "wape": 33.39,
+            "mape_percent": 57.31,
+            "mape_valid_count": 83,
+            "r2_score": 0.8984
+          },
+          "day_6": {
+            "mae": 1.75,
+            "rmse": 2.76,
+            "wape": 38.39,
+            "mape_percent": 65.76,
+            "mape_valid_count": 85,
+            "r2_score": 0.8981
+          },
+          "day_7": {
+            "mae": 2.05,
+            "rmse": 4.568,
+            "wape": 57.08,
+            "mape_percent": 77.87,
+            "mape_valid_count": 81,
+            "r2_score": 0.4256
+          },
+          "day_8": {
+            "mae": 3.208,
+            "rmse": 7.015,
+            "wape": 218.75,
+            "mape_percent": 175.94,
+            "mape_valid_count": 51,
+            "r2_score": -4.0911
+          },
+          "day_9": {
+            "mae": 2.85,
+            "rmse": 6.193,
+            "wape": 168.47,
+            "mape_percent": 184.46,
+            "mape_valid_count": 48,
+            "r2_score": -0.6652
+          },
+          "day_10": {
+            "mae": 2.025,
+            "rmse": 3.477,
+            "wape": 48.02,
+            "mape_percent": 70.92,
+            "mape_valid_count": 79,
+            "r2_score": 0.7971
+          },
+          "day_11": {
+            "mae": 1.883,
+            "rmse": 3.13,
+            "wape": 42.09,
+            "mape_percent": 63.79,
+            "mape_valid_count": 76,
+            "r2_score": 0.8732
+          },
+          "day_12": {
+            "mae": 2.492,
+            "rmse": 7.483,
+            "wape": 51.37,
+            "mape_percent": 66.18,
+            "mape_valid_count": 73,
+            "r2_score": 0.6996
+          },
+          "day_13": {
+            "mae": 1.775,
+            "rmse": 2.764,
+            "wape": 41.12,
+            "mape_percent": 60.75,
+            "mape_valid_count": 76,
+            "r2_score": 0.8819
+          },
+          "day_14": {
+            "mae": 1.858,
+            "rmse": 3.358,
+            "wape": 53.1,
+            "mape_percent": 75.82,
+            "mape_valid_count": 71,
+            "r2_score": 0.7806
+          }
+        },
+        "inference_time_sec": 0.66,
+        "forecast_mode": "BASELINE_CONSTANT",
+        "eval_note": "1 origin window per series across 120 synthetic bank/group/component series (T=30 lookback -> H=14 recursive rollout)."
+      }
+    },
+    "30": {
+      "fedavg_lstm": {
+        "mae": 1.695,
+        "rmse": 3.829,
+        "mape_percent": 39.77,
+        "mape_valid_count": 2142,
+        "wape_percent": 47.27,
+        "r2_score": 0.743,
+        "horizon_days": 30,
+        "sample_count": 120,
+        "per_step_metrics": {
+          "day_1": {
+            "mae": 1.703,
+            "rmse": 2.841,
+            "wape": 35.59,
+            "mape_percent": 38.6,
+            "mape_valid_count": 90,
+            "r2_score": 0.8772
+          },
+          "day_2": {
+            "mae": 1.475,
+            "rmse": 2.932,
+            "wape": 40.42,
+            "mape_percent": 34.6,
+            "mape_valid_count": 67,
+            "r2_score": 0.8394
+          },
+          "day_3": {
+            "mae": 1.019,
+            "rmse": 1.653,
+            "wape": 60.24,
+            "mape_percent": 37.6,
+            "mape_valid_count": 55,
+            "r2_score": 0.743
+          },
+          "day_4": {
+            "mae": 1.056,
+            "rmse": 1.364,
+            "wape": 90.49,
+            "mape_percent": 66.75,
+            "mape_valid_count": 52,
+            "r2_score": 0.6131
+          },
+          "day_5": {
+            "mae": 1.565,
+            "rmse": 2.809,
+            "wape": 41.92,
+            "mape_percent": 48.22,
+            "mape_valid_count": 77,
+            "r2_score": 0.8499
+          },
+          "day_6": {
+            "mae": 1.86,
+            "rmse": 3.791,
+            "wape": 35.59,
+            "mape_percent": 38.81,
+            "mape_valid_count": 89,
+            "r2_score": 0.8472
+          },
+          "day_7": {
+            "mae": 1.716,
+            "rmse": 2.581,
+            "wape": 39.75,
+            "mape_percent": 53.18,
+            "mape_valid_count": 73,
+            "r2_score": 0.8921
+          },
+          "day_8": {
+            "mae": 1.772,
+            "rmse": 2.777,
+            "wape": 41.45,
+            "mape_percent": 43.36,
+            "mape_valid_count": 76,
+            "r2_score": 0.8599
+          },
+          "day_9": {
+            "mae": 1.634,
+            "rmse": 3.234,
+            "wape": 42.71,
+            "mape_percent": 32.56,
+            "mape_valid_count": 78,
+            "r2_score": 0.7834
+          },
+          "day_10": {
+            "mae": 1.113,
+            "rmse": 2.269,
+            "wape": 70.65,
+            "mape_percent": 46.87,
+            "mape_valid_count": 56,
+            "r2_score": 0.6049
+          },
+          "day_11": {
+            "mae": 1.089,
+            "rmse": 1.656,
+            "wape": 70.61,
+            "mape_percent": 42.9,
+            "mape_valid_count": 55,
+            "r2_score": 0.6445
+          },
+          "day_12": {
+            "mae": 2.074,
+            "rmse": 4.578,
+            "wape": 50.18,
+            "mape_percent": 45.49,
+            "mape_valid_count": 69,
+            "r2_score": 0.7167
+          },
+          "day_13": {
+            "mae": 1.812,
+            "rmse": 3.992,
+            "wape": 35.71,
+            "mape_percent": 33.76,
+            "mape_valid_count": 87,
+            "r2_score": 0.8215
+          },
+          "day_14": {
+            "mae": 2.045,
+            "rmse": 4.039,
+            "wape": 42.59,
+            "mape_percent": 36.36,
+            "mape_valid_count": 81,
+            "r2_score": 0.7989
+          },
+          "day_15": {
+            "mae": 2.184,
+            "rmse": 4.59,
+            "wape": 50.11,
+            "mape_percent": 44.35,
+            "mape_valid_count": 73,
+            "r2_score": 0.7333
+          },
+          "day_16": {
+            "mae": 1.806,
+            "rmse": 3.751,
+            "wape": 46.69,
+            "mape_percent": 34.32,
+            "mape_valid_count": 74,
+            "r2_score": 0.7391
+          },
+          "day_17": {
+            "mae": 1.086,
+            "rmse": 1.526,
+            "wape": 75.31,
+            "mape_percent": 50.17,
+            "mape_valid_count": 54,
+            "r2_score": 0.6748
+          },
+          "day_18": {
+            "mae": 1.064,
+            "rmse": 1.665,
+            "wape": 71.35,
+            "mape_percent": 43.44,
+            "mape_valid_count": 53,
+            "r2_score": 0.6965
+          },
+          "day_19": {
+            "mae": 1.843,
+            "rmse": 3.528,
+            "wape": 46.75,
+            "mape_percent": 35.45,
+            "mape_valid_count": 73,
+            "r2_score": 0.7701
+          },
+          "day_20": {
+            "mae": 1.96,
+            "rmse": 3.648,
+            "wape": 39.53,
+            "mape_percent": 34.8,
+            "mape_valid_count": 87,
+            "r2_score": 0.816
+          },
+          "day_21": {
+            "mae": 2.299,
+            "rmse": 4.734,
+            "wape": 45.15,
+            "mape_percent": 37.63,
+            "mape_valid_count": 83,
+            "r2_score": 0.7441
+          },
+          "day_22": {
+            "mae": 2.135,
+            "rmse": 4.432,
+            "wape": 46.84,
+            "mape_percent": 37.95,
+            "mape_valid_count": 85,
+            "r2_score": 0.7373
+          },
+          "day_23": {
+            "mae": 1.573,
+            "rmse": 3.0,
+            "wape": 43.8,
+            "mape_percent": 31.95,
+            "mape_valid_count": 81,
+            "r2_score": 0.7523
+          },
+          "day_24": {
+            "mae": 1.123,
+            "rmse": 2.06,
+            "wape": 76.58,
+            "mape_percent": 35.12,
+            "mape_valid_count": 51,
+            "r2_score": 0.5611
+          },
+          "day_25": {
+            "mae": 1.345,
+            "rmse": 3.565,
+            "wape": 79.49,
+            "mape_percent": 50.25,
+            "mape_valid_count": 48,
+            "r2_score": 0.4481
+          },
+          "day_26": {
+            "mae": 1.953,
+            "rmse": 4.003,
+            "wape": 46.31,
+            "mape_percent": 37.47,
+            "mape_valid_count": 79,
+            "r2_score": 0.7311
+          },
+          "day_27": {
+            "mae": 1.994,
+            "rmse": 4.075,
+            "wape": 44.56,
+            "mape_percent": 36.22,
+            "mape_valid_count": 76,
+            "r2_score": 0.7852
+          },
+          "day_28": {
+            "mae": 2.693,
+            "rmse": 10.2,
+            "wape": 55.53,
+            "mape_percent": 42.16,
+            "mape_valid_count": 73,
+            "r2_score": 0.4418
+          },
+          "day_29": {
+            "mae": 1.985,
+            "rmse": 4.271,
+            "wape": 45.99,
+            "mape_percent": 31.44,
+            "mape_valid_count": 76,
+            "r2_score": 0.718
+          },
+          "day_30": {
+            "mae": 1.887,
+            "rmse": 4.629,
+            "wape": 53.93,
+            "mape_percent": 31.61,
+            "mape_valid_count": 71,
+            "r2_score": 0.5832
+          }
+        },
+        "inference_time_sec": 2.33,
+        "forecast_mode": "ITERATIVE_AUTOREGRESSIVE_ROLLOUT",
+        "eval_note": "1 origin window per series across 120 synthetic bank/group/component series (T=30 lookback -> H=30 recursive rollout)."
+      },
+      "lstm": {
+        "mae": 1.628,
+        "rmse": 3.715,
+        "mape_percent": 38.82,
+        "mape_valid_count": 2142,
+        "wape_percent": 45.39,
+        "r2_score": 0.7581,
+        "horizon_days": 30,
+        "sample_count": 120,
+        "per_step_metrics": {
+          "day_1": {
+            "mae": 1.429,
+            "rmse": 2.303,
+            "wape": 29.88,
+            "mape_percent": 35.09,
+            "mape_valid_count": 90,
+            "r2_score": 0.9193
+          },
+          "day_2": {
+            "mae": 1.375,
+            "rmse": 1.956,
+            "wape": 37.66,
+            "mape_percent": 35.84,
+            "mape_valid_count": 67,
+            "r2_score": 0.9285
+          },
+          "day_3": {
+            "mae": 1.031,
+            "rmse": 1.539,
+            "wape": 60.95,
+            "mape_percent": 29.47,
+            "mape_valid_count": 55,
+            "r2_score": 0.7771
+          },
+          "day_4": {
+            "mae": 0.941,
+            "rmse": 1.304,
+            "wape": 80.69,
+            "mape_percent": 60.12,
+            "mape_valid_count": 52,
+            "r2_score": 0.6464
+          },
+          "day_5": {
+            "mae": 1.325,
+            "rmse": 1.948,
+            "wape": 35.5,
+            "mape_percent": 47.29,
+            "mape_valid_count": 77,
+            "r2_score": 0.9278
+          },
+          "day_6": {
+            "mae": 1.544,
+            "rmse": 2.468,
+            "wape": 29.55,
+            "mape_percent": 37.05,
+            "mape_valid_count": 89,
+            "r2_score": 0.9352
+          },
+          "day_7": {
+            "mae": 1.544,
+            "rmse": 2.457,
+            "wape": 35.77,
+            "mape_percent": 46.62,
+            "mape_valid_count": 73,
+            "r2_score": 0.9022
+          },
+          "day_8": {
+            "mae": 1.609,
+            "rmse": 2.549,
+            "wape": 37.64,
+            "mape_percent": 39.75,
+            "mape_valid_count": 76,
+            "r2_score": 0.882
+          },
+          "day_9": {
+            "mae": 1.955,
+            "rmse": 4.226,
+            "wape": 51.11,
+            "mape_percent": 34.6,
+            "mape_valid_count": 78,
+            "r2_score": 0.6302
+          },
+          "day_10": {
+            "mae": 1.146,
+            "rmse": 2.056,
+            "wape": 72.77,
+            "mape_percent": 42.16,
+            "mape_valid_count": 56,
+            "r2_score": 0.6754
+          },
+          "day_11": {
+            "mae": 1.399,
+            "rmse": 3.513,
+            "wape": 90.76,
+            "mape_percent": 56.76,
+            "mape_valid_count": 55,
+            "r2_score": -0.5996
+          },
+          "day_12": {
+            "mae": 1.69,
+            "rmse": 3.55,
+            "wape": 40.88,
+            "mape_percent": 45.24,
+            "mape_valid_count": 69,
+            "r2_score": 0.8296
+          },
+          "day_13": {
+            "mae": 1.684,
+            "rmse": 3.117,
+            "wape": 33.19,
+            "mape_percent": 35.73,
+            "mape_valid_count": 87,
+            "r2_score": 0.8911
+          },
+          "day_14": {
+            "mae": 1.779,
+            "rmse": 3.457,
+            "wape": 37.05,
+            "mape_percent": 33.55,
+            "mape_valid_count": 81,
+            "r2_score": 0.8527
+          },
+          "day_15": {
+            "mae": 2.12,
+            "rmse": 4.609,
+            "wape": 48.64,
+            "mape_percent": 42.03,
+            "mape_valid_count": 73,
+            "r2_score": 0.731
+          },
+          "day_16": {
+            "mae": 2.26,
+            "rmse": 5.226,
+            "wape": 58.46,
+            "mape_percent": 38.84,
+            "mape_valid_count": 74,
+            "r2_score": 0.4936
+          },
+          "day_17": {
+            "mae": 1.133,
+            "rmse": 1.63,
+            "wape": 78.58,
+            "mape_percent": 44.07,
+            "mape_valid_count": 54,
+            "r2_score": 0.6292
+          },
+          "day_18": {
+            "mae": 1.158,
+            "rmse": 2.445,
+            "wape": 77.61,
+            "mape_percent": 52.83,
+            "mape_valid_count": 53,
+            "r2_score": 0.3456
+          },
+          "day_19": {
+            "mae": 1.588,
+            "rmse": 2.667,
+            "wape": 40.3,
+            "mape_percent": 36.7,
+            "mape_valid_count": 73,
+            "r2_score": 0.8686
+          },
+          "day_20": {
+            "mae": 1.779,
+            "rmse": 3.268,
+            "wape": 35.87,
+            "mape_percent": 33.44,
+            "mape_valid_count": 87,
+            "r2_score": 0.8524
+          },
+          "day_21": {
+            "mae": 2.149,
+            "rmse": 4.37,
+            "wape": 42.2,
+            "mape_percent": 35.36,
+            "mape_valid_count": 83,
+            "r2_score": 0.782
+          },
+          "day_22": {
+            "mae": 2.162,
+            "rmse": 4.689,
+            "wape": 47.44,
+            "mape_percent": 37.49,
+            "mape_valid_count": 85,
+            "r2_score": 0.7059
+          },
+          "day_23": {
+            "mae": 1.928,
+            "rmse": 4.116,
+            "wape": 53.68,
+            "mape_percent": 34.02,
+            "mape_valid_count": 81,
+            "r2_score": 0.5337
+          },
+          "day_24": {
+            "mae": 1.11,
+            "rmse": 1.962,
+            "wape": 75.7,
+            "mape_percent": 34.67,
+            "mape_valid_count": 51,
+            "r2_score": 0.6017
+          },
+          "day_25": {
+            "mae": 1.017,
+            "rmse": 1.922,
+            "wape": 60.1,
+            "mape_percent": 45.06,
+            "mape_valid_count": 48,
+            "r2_score": 0.8396
+          },
+          "day_26": {
+            "mae": 1.565,
+            "rmse": 2.784,
+            "wape": 37.1,
+            "mape_percent": 37.15,
+            "mape_valid_count": 79,
+            "r2_score": 0.8699
+          },
+          "day_27": {
+            "mae": 1.877,
+            "rmse": 3.762,
+            "wape": 41.95,
+            "mape_percent": 34.9,
+            "mape_valid_count": 76,
+            "r2_score": 0.8168
+          },
+          "day_28": {
+            "mae": 2.434,
+            "rmse": 9.914,
+            "wape": 50.18,
+            "mape_percent": 32.65,
+            "mape_valid_count": 73,
+            "r2_score": 0.4726
+          },
+          "day_29": {
+            "mae": 2.003,
+            "rmse": 4.391,
+            "wape": 46.39,
+            "mape_percent": 32.07,
+            "mape_valid_count": 76,
+            "r2_score": 0.702
+          },
+          "day_30": {
+            "mae": 2.111,
+            "rmse": 5.441,
+            "wape": 60.32,
+            "mape_percent": 34.13,
+            "mape_valid_count": 71,
+            "r2_score": 0.4241
+          }
+        },
+        "inference_time_sec": 2.45,
+        "forecast_mode": "ITERATIVE_AUTOREGRESSIVE_ROLLOUT",
+        "eval_note": "1 origin window per series across 120 synthetic bank/group/component series (T=30 lookback -> H=30 recursive rollout)."
+      },
+      "gru": {
+        "mae": 1.42,
+        "rmse": 3.097,
+        "mape_percent": 45.21,
+        "mape_valid_count": 2142,
+        "wape_percent": 39.58,
+        "r2_score": 0.8319,
+        "horizon_days": 30,
+        "sample_count": 120,
+        "per_step_metrics": {
+          "day_1": {
+            "mae": 1.445,
+            "rmse": 2.33,
+            "wape": 30.21,
+            "mape_percent": 42.48,
+            "mape_valid_count": 90,
+            "r2_score": 0.9174
+          },
+          "day_2": {
+            "mae": 1.171,
+            "rmse": 1.815,
+            "wape": 32.09,
+            "mape_percent": 39.86,
+            "mape_valid_count": 67,
+            "r2_score": 0.9384
+          },
+          "day_3": {
+            "mae": 0.866,
+            "rmse": 1.319,
+            "wape": 51.19,
+            "mape_percent": 46.23,
+            "mape_valid_count": 55,
+            "r2_score": 0.8364
+          },
+          "day_4": {
+            "mae": 1.059,
+            "rmse": 1.704,
+            "wape": 90.76,
+            "mape_percent": 77.59,
+            "mape_valid_count": 52,
+            "r2_score": 0.3956
+          },
+          "day_5": {
+            "mae": 1.261,
+            "rmse": 1.953,
+            "wape": 33.78,
+            "mape_percent": 50.96,
+            "mape_valid_count": 77,
+            "r2_score": 0.9274
+          },
+          "day_6": {
+            "mae": 1.447,
+            "rmse": 2.366,
+            "wape": 27.69,
+            "mape_percent": 42.65,
+            "mape_valid_count": 89,
+            "r2_score": 0.9405
+          },
+          "day_7": {
+            "mae": 1.533,
+            "rmse": 2.463,
+            "wape": 35.52,
+            "mape_percent": 50.85,
+            "mape_valid_count": 73,
+            "r2_score": 0.9018
+          },
+          "day_8": {
+            "mae": 1.487,
+            "rmse": 2.186,
+            "wape": 34.8,
+            "mape_percent": 46.98,
+            "mape_valid_count": 76,
+            "r2_score": 0.9132
+          },
+          "day_9": {
+            "mae": 1.361,
+            "rmse": 2.472,
+            "wape": 35.59,
+            "mape_percent": 41.26,
+            "mape_valid_count": 78,
+            "r2_score": 0.8735
+          },
+          "day_10": {
+            "mae": 0.948,
+            "rmse": 1.72,
+            "wape": 60.22,
+            "mape_percent": 59.1,
+            "mape_valid_count": 56,
+            "r2_score": 0.773
+          },
+          "day_11": {
+            "mae": 1.029,
+            "rmse": 1.618,
+            "wape": 66.75,
+            "mape_percent": 52.79,
+            "mape_valid_count": 55,
+            "r2_score": 0.6605
+          },
+          "day_12": {
+            "mae": 1.606,
+            "rmse": 3.703,
+            "wape": 38.85,
+            "mape_percent": 46.22,
+            "mape_valid_count": 69,
+            "r2_score": 0.8146
+          },
+          "day_13": {
+            "mae": 1.588,
+            "rmse": 2.921,
+            "wape": 31.29,
+            "mape_percent": 38.92,
+            "mape_valid_count": 87,
+            "r2_score": 0.9044
+          },
+          "day_14": {
+            "mae": 1.686,
+            "rmse": 3.254,
+            "wape": 35.12,
+            "mape_percent": 37.74,
+            "mape_valid_count": 81,
+            "r2_score": 0.8695
+          },
+          "day_15": {
+            "mae": 1.746,
+            "rmse": 3.395,
+            "wape": 40.07,
+            "mape_percent": 45.23,
+            "mape_valid_count": 73,
+            "r2_score": 0.854
+          },
+          "day_16": {
+            "mae": 1.573,
+            "rmse": 2.927,
+            "wape": 40.69,
+            "mape_percent": 46.16,
+            "mape_valid_count": 74,
+            "r2_score": 0.8412
+          },
+          "day_17": {
+            "mae": 0.844,
+            "rmse": 1.318,
+            "wape": 58.51,
+            "mape_percent": 62.15,
+            "mape_valid_count": 54,
+            "r2_score": 0.7573
+          },
+          "day_18": {
+            "mae": 0.89,
+            "rmse": 1.315,
+            "wape": 59.68,
+            "mape_percent": 53.2,
+            "mape_valid_count": 53,
+            "r2_score": 0.8106
+          },
+          "day_19": {
+            "mae": 1.498,
+            "rmse": 2.609,
+            "wape": 38.01,
+            "mape_percent": 42.79,
+            "mape_valid_count": 73,
+            "r2_score": 0.8743
+          },
+          "day_20": {
+            "mae": 1.704,
+            "rmse": 3.048,
+            "wape": 34.36,
+            "mape_percent": 39.84,
+            "mape_valid_count": 87,
+            "r2_score": 0.8715
+          },
+          "day_21": {
+            "mae": 1.955,
+            "rmse": 3.911,
+            "wape": 38.4,
+            "mape_percent": 39.15,
+            "mape_valid_count": 83,
+            "r2_score": 0.8253
+          },
+          "day_22": {
+            "mae": 1.811,
+            "rmse": 3.41,
+            "wape": 39.73,
+            "mape_percent": 44.28,
+            "mape_valid_count": 85,
+            "r2_score": 0.8445
+          },
+          "day_23": {
+            "mae": 1.582,
+            "rmse": 2.844,
+            "wape": 44.06,
+            "mape_percent": 46.59,
+            "mape_valid_count": 81,
+            "r2_score": 0.7773
+          },
+          "day_24": {
+            "mae": 0.91,
+            "rmse": 1.596,
+            "wape": 62.05,
+            "mape_percent": 47.83,
+            "mape_valid_count": 51,
+            "r2_score": 0.7365
+          },
+          "day_25": {
+            "mae": 1.036,
+            "rmse": 2.941,
+            "wape": 61.25,
+            "mape_percent": 47.8,
+            "mape_valid_count": 48,
+            "r2_score": 0.6243
+          },
+          "day_26": {
+            "mae": 1.591,
+            "rmse": 2.935,
+            "wape": 37.74,
+            "mape_percent": 42.54,
+            "mape_valid_count": 79,
+            "r2_score": 0.8554
+          },
+          "day_27": {
+            "mae": 1.603,
+            "rmse": 2.978,
+            "wape": 35.82,
+            "mape_percent": 37.43,
+            "mape_valid_count": 76,
+            "r2_score": 0.8852
+          },
+          "day_28": {
+            "mae": 2.199,
+            "rmse": 9.283,
+            "wape": 45.34,
+            "mape_percent": 35.88,
+            "mape_valid_count": 73,
+            "r2_score": 0.5377
+          },
+          "day_29": {
+            "mae": 1.678,
+            "rmse": 2.97,
+            "wape": 38.88,
+            "mape_percent": 41.11,
+            "mape_valid_count": 76,
+            "r2_score": 0.8636
+          },
+          "day_30": {
+            "mae": 1.479,
+            "rmse": 3.345,
+            "wape": 42.25,
+            "mape_percent": 38.83,
+            "mape_valid_count": 71,
+            "r2_score": 0.7824
+          }
+        },
+        "inference_time_sec": 3.61,
+        "forecast_mode": "ITERATIVE_AUTOREGRESSIVE_ROLLOUT",
+        "eval_note": "1 origin window per series across 120 synthetic bank/group/component series (T=30 lookback -> H=30 recursive rollout)."
+      },
+      "xgboost": {
+        "mae": 1.31,
+        "rmse": 2.59,
+        "mape_percent": 48.53,
+        "mape_valid_count": 2142,
+        "wape_percent": 36.52,
+        "r2_score": 0.8824,
+        "horizon_days": 30,
+        "sample_count": 120,
+        "per_step_metrics": {
+          "day_1": {
+            "mae": 1.564,
+            "rmse": 2.649,
+            "wape": 32.7,
+            "mape_percent": 44.79,
+            "mape_valid_count": 90,
+            "r2_score": 0.8932
+          },
+          "day_2": {
+            "mae": 1.07,
+            "rmse": 1.549,
+            "wape": 29.31,
+            "mape_percent": 39.7,
+            "mape_valid_count": 67,
+            "r2_score": 0.9552
+          },
+          "day_3": {
+            "mae": 0.814,
+            "rmse": 1.338,
+            "wape": 48.13,
+            "mape_percent": 47.0,
+            "mape_valid_count": 55,
+            "r2_score": 0.8316
+          },
+          "day_4": {
+            "mae": 0.834,
+            "rmse": 1.312,
+            "wape": 71.44,
+            "mape_percent": 72.65,
+            "mape_valid_count": 52,
+            "r2_score": 0.6418
+          },
+          "day_5": {
+            "mae": 1.406,
+            "rmse": 2.16,
+            "wape": 37.65,
+            "mape_percent": 55.75,
+            "mape_valid_count": 77,
+            "r2_score": 0.9112
+          },
+          "day_6": {
+            "mae": 1.52,
+            "rmse": 2.365,
+            "wape": 29.08,
+            "mape_percent": 42.6,
+            "mape_valid_count": 89,
+            "r2_score": 0.9405
+          },
+          "day_7": {
+            "mae": 1.648,
+            "rmse": 2.709,
+            "wape": 38.18,
+            "mape_percent": 53.78,
+            "mape_valid_count": 73,
+            "r2_score": 0.8811
+          },
+          "day_8": {
+            "mae": 1.638,
+            "rmse": 2.717,
+            "wape": 38.31,
+            "mape_percent": 52.11,
+            "mape_valid_count": 76,
+            "r2_score": 0.8659
+          },
+          "day_9": {
+            "mae": 1.317,
+            "rmse": 2.23,
+            "wape": 34.44,
+            "mape_percent": 42.28,
+            "mape_valid_count": 78,
+            "r2_score": 0.897
+          },
+          "day_10": {
+            "mae": 0.861,
+            "rmse": 1.427,
+            "wape": 54.64,
+            "mape_percent": 59.34,
+            "mape_valid_count": 56,
+            "r2_score": 0.8436
+          },
+          "day_11": {
+            "mae": 1.167,
+            "rmse": 2.297,
+            "wape": 75.73,
+            "mape_percent": 73.36,
+            "mape_valid_count": 55,
+            "r2_score": 0.3163
+          },
+          "day_12": {
+            "mae": 1.633,
+            "rmse": 3.199,
+            "wape": 39.52,
+            "mape_percent": 56.09,
+            "mape_valid_count": 69,
+            "r2_score": 0.8617
+          },
+          "day_13": {
+            "mae": 1.298,
+            "rmse": 1.972,
+            "wape": 25.58,
+            "mape_percent": 38.15,
+            "mape_valid_count": 87,
+            "r2_score": 0.9564
+          },
+          "day_14": {
+            "mae": 1.518,
+            "rmse": 2.893,
+            "wape": 31.63,
+            "mape_percent": 39.57,
+            "mape_valid_count": 81,
+            "r2_score": 0.8968
+          },
+          "day_15": {
+            "mae": 1.619,
+            "rmse": 2.639,
+            "wape": 37.14,
+            "mape_percent": 50.27,
+            "mape_valid_count": 73,
+            "r2_score": 0.9119
+          },
+          "day_16": {
+            "mae": 1.069,
+            "rmse": 1.491,
+            "wape": 27.64,
+            "mape_percent": 46.64,
+            "mape_valid_count": 74,
+            "r2_score": 0.9588
+          },
+          "day_17": {
+            "mae": 0.869,
+            "rmse": 1.467,
+            "wape": 60.25,
+            "mape_percent": 66.14,
+            "mape_valid_count": 54,
+            "r2_score": 0.6996
+          },
+          "day_18": {
+            "mae": 1.04,
+            "rmse": 1.888,
+            "wape": 69.72,
+            "mape_percent": 74.16,
+            "mape_valid_count": 53,
+            "r2_score": 0.6096
+          },
+          "day_19": {
+            "mae": 1.386,
+            "rmse": 2.087,
+            "wape": 35.17,
+            "mape_percent": 43.75,
+            "mape_valid_count": 73,
+            "r2_score": 0.9195
+          },
+          "day_20": {
+            "mae": 1.399,
+            "rmse": 2.534,
+            "wape": 28.22,
+            "mape_percent": 36.56,
+            "mape_valid_count": 87,
+            "r2_score": 0.9112
+          },
+          "day_21": {
+            "mae": 1.635,
+            "rmse": 2.778,
+            "wape": 32.11,
+            "mape_percent": 41.8,
+            "mape_valid_count": 83,
+            "r2_score": 0.9119
+          },
+          "day_22": {
+            "mae": 1.359,
+            "rmse": 2.055,
+            "wape": 29.82,
+            "mape_percent": 45.8,
+            "mape_valid_count": 85,
+            "r2_score": 0.9435
+          },
+          "day_23": {
+            "mae": 1.271,
+            "rmse": 2.574,
+            "wape": 35.4,
+            "mape_percent": 43.05,
+            "mape_valid_count": 81,
+            "r2_score": 0.8177
+          },
+          "day_24": {
+            "mae": 0.925,
+            "rmse": 1.576,
+            "wape": 63.05,
+            "mape_percent": 51.55,
+            "mape_valid_count": 51,
+            "r2_score": 0.7431
+          },
+          "day_25": {
+            "mae": 0.997,
+            "rmse": 2.337,
+            "wape": 58.92,
+            "mape_percent": 69.39,
+            "mape_valid_count": 48,
+            "r2_score": 0.7628
+          },
+          "day_26": {
+            "mae": 1.39,
+            "rmse": 2.276,
+            "wape": 32.96,
+            "mape_percent": 44.83,
+            "mape_valid_count": 79,
+            "r2_score": 0.913
+          },
+          "day_27": {
+            "mae": 1.487,
+            "rmse": 2.219,
+            "wape": 33.23,
+            "mape_percent": 39.97,
+            "mape_valid_count": 76,
+            "r2_score": 0.9363
+          },
+          "day_28": {
+            "mae": 2.133,
+            "rmse": 7.788,
+            "wape": 43.98,
+            "mape_percent": 43.86,
+            "mape_valid_count": 73,
+            "r2_score": 0.6745
+          },
+          "day_29": {
+            "mae": 1.23,
+            "rmse": 1.67,
+            "wape": 28.49,
+            "mape_percent": 39.34,
+            "mape_valid_count": 76,
+            "r2_score": 0.9569
+          },
+          "day_30": {
+            "mae": 1.199,
+            "rmse": 1.665,
+            "wape": 34.26,
+            "mape_percent": 46.59,
+            "mape_valid_count": 71,
+            "r2_score": 0.9461
+          }
+        },
+        "inference_time_sec": 4.99,
+        "forecast_mode": "ITERATIVE_AUTOREGRESSIVE_ROLLOUT",
+        "eval_note": "1 origin window per series across 120 synthetic bank/group/component series (T=30 lookback -> H=30 recursive rollout)."
+      },
+      "ma7": {
+        "mae": 1.828,
+        "rmse": 3.779,
+        "mape_percent": 67.58,
+        "mape_valid_count": 2142,
+        "wape_percent": 50.96,
+        "r2_score": 0.7496,
+        "horizon_days": 30,
+        "sample_count": 120,
+        "per_step_metrics": {
+          "day_1": {
+            "mae": 1.823,
+            "rmse": 3.077,
+            "wape": 38.1,
+            "mape_percent": 51.42,
+            "mape_valid_count": 90,
+            "r2_score": 0.8559
+          },
+          "day_2": {
+            "mae": 1.177,
+            "rmse": 1.861,
+            "wape": 32.26,
+            "mape_percent": 47.28,
+            "mape_valid_count": 67,
+            "r2_score": 0.9353
+          },
+          "day_3": {
+            "mae": 2.119,
+            "rmse": 4.116,
+            "wape": 125.26,
+            "mape_percent": 107.5,
+            "mape_valid_count": 55,
+            "r2_score": -0.5934
+          },
+          "day_4": {
+            "mae": 2.592,
+            "rmse": 5.148,
+            "wape": 222.14,
+            "mape_percent": 185.34,
+            "mape_valid_count": 52,
+            "r2_score": -4.5147
+          },
+          "day_5": {
+            "mae": 1.368,
+            "rmse": 2.13,
+            "wape": 36.64,
+            "mape_percent": 57.31,
+            "mape_valid_count": 77,
+            "r2_score": 0.9137
+          },
+          "day_6": {
+            "mae": 2.145,
+            "rmse": 4.147,
+            "wape": 41.06,
+            "mape_percent": 51.6,
+            "mape_valid_count": 89,
+            "r2_score": 0.8171
+          },
+          "day_7": {
+            "mae": 1.706,
+            "rmse": 2.825,
+            "wape": 39.52,
+            "mape_percent": 58.65,
+            "mape_valid_count": 73,
+            "r2_score": 0.8707
+          },
+          "day_8": {
+            "mae": 1.633,
+            "rmse": 2.654,
+            "wape": 38.21,
+            "mape_percent": 51.62,
+            "mape_valid_count": 76,
+            "r2_score": 0.872
+          },
+          "day_9": {
+            "mae": 1.157,
+            "rmse": 2.125,
+            "wape": 30.25,
+            "mape_percent": 40.28,
+            "mape_valid_count": 78,
+            "r2_score": 0.9065
+          },
+          "day_10": {
+            "mae": 2.245,
+            "rmse": 3.922,
+            "wape": 142.55,
+            "mape_percent": 154.24,
+            "mape_valid_count": 56,
+            "r2_score": -0.181
+          },
+          "day_11": {
+            "mae": 2.326,
+            "rmse": 4.877,
+            "wape": 150.89,
+            "mape_percent": 135.41,
+            "mape_valid_count": 55,
+            "r2_score": -2.0831
+          },
+          "day_12": {
+            "mae": 1.656,
+            "rmse": 3.523,
+            "wape": 40.06,
+            "mape_percent": 56.66,
+            "mape_valid_count": 69,
+            "r2_score": 0.8322
+          },
+          "day_13": {
+            "mae": 2.024,
+            "rmse": 3.935,
+            "wape": 39.88,
+            "mape_percent": 48.11,
+            "mape_valid_count": 87,
+            "r2_score": 0.8265
+          },
+          "day_14": {
+            "mae": 1.899,
+            "rmse": 3.767,
+            "wape": 39.56,
+            "mape_percent": 45.45,
+            "mape_valid_count": 81,
+            "r2_score": 0.8251
+          },
+          "day_15": {
+            "mae": 1.79,
+            "rmse": 3.396,
+            "wape": 41.08,
+            "mape_percent": 48.71,
+            "mape_valid_count": 73,
+            "r2_score": 0.854
+          },
+          "day_16": {
+            "mae": 1.225,
+            "rmse": 1.94,
+            "wape": 31.68,
+            "mape_percent": 50.01,
+            "mape_valid_count": 74,
+            "r2_score": 0.9302
+          },
+          "day_17": {
+            "mae": 2.374,
+            "rmse": 4.806,
+            "wape": 164.66,
+            "mape_percent": 161.08,
+            "mape_valid_count": 54,
+            "r2_score": -2.2241
+          },
+          "day_18": {
+            "mae": 2.305,
+            "rmse": 4.334,
+            "wape": 154.51,
+            "mape_percent": 138.3,
+            "mape_valid_count": 53,
+            "r2_score": -1.0566
+          },
+          "day_19": {
+            "mae": 1.376,
+            "rmse": 2.2,
+            "wape": 34.91,
+            "mape_percent": 42.11,
+            "mape_valid_count": 73,
+            "r2_score": 0.9106
+          },
+          "day_20": {
+            "mae": 1.848,
+            "rmse": 3.479,
+            "wape": 37.26,
+            "mape_percent": 44.91,
+            "mape_valid_count": 87,
+            "r2_score": 0.8327
+          },
+          "day_21": {
+            "mae": 2.076,
+            "rmse": 4.106,
+            "wape": 40.78,
+            "mape_percent": 46.64,
+            "mape_valid_count": 83,
+            "r2_score": 0.8074
+          },
+          "day_22": {
+            "mae": 1.79,
+            "rmse": 3.143,
+            "wape": 39.28,
+            "mape_percent": 49.24,
+            "mape_valid_count": 85,
+            "r2_score": 0.8679
+          },
+          "day_23": {
+            "mae": 1.329,
+            "rmse": 2.616,
+            "wape": 36.99,
+            "mape_percent": 46.0,
+            "mape_valid_count": 81,
+            "r2_score": 0.8116
+          },
+          "day_24": {
+            "mae": 2.327,
+            "rmse": 4.517,
+            "wape": 158.69,
+            "mape_percent": 130.36,
+            "mape_valid_count": 51,
+            "r2_score": -1.1105
+          },
+          "day_25": {
+            "mae": 2.148,
+            "rmse": 3.782,
+            "wape": 126.95,
+            "mape_percent": 153.18,
+            "mape_valid_count": 48,
+            "r2_score": 0.3791
+          },
+          "day_26": {
+            "mae": 1.608,
+            "rmse": 2.653,
+            "wape": 38.14,
+            "mape_percent": 50.19,
+            "mape_valid_count": 79,
+            "r2_score": 0.8819
+          },
+          "day_27": {
+            "mae": 1.743,
+            "rmse": 3.299,
+            "wape": 38.95,
+            "mape_percent": 43.13,
+            "mape_valid_count": 76,
+            "r2_score": 0.8591
+          },
+          "day_28": {
+            "mae": 2.275,
+            "rmse": 8.91,
+            "wape": 46.91,
+            "mape_percent": 46.07,
+            "mape_valid_count": 73,
+            "r2_score": 0.5741
+          },
+          "day_29": {
+            "mae": 1.47,
+            "rmse": 2.376,
+            "wape": 34.06,
+            "mape_percent": 39.53,
+            "mape_valid_count": 76,
+            "r2_score": 0.9127
+          },
+          "day_30": {
+            "mae": 1.282,
+            "rmse": 2.037,
+            "wape": 36.63,
+            "mape_percent": 49.88,
+            "mape_valid_count": 71,
+            "r2_score": 0.9192
+          }
+        },
+        "inference_time_sec": 1.66,
+        "forecast_mode": "BASELINE_CONSTANT",
+        "eval_note": "1 origin window per series across 120 synthetic bank/group/component series (T=30 lookback -> H=30 recursive rollout)."
+      },
+      "naive_lag1": {
+        "mae": 2.319,
+        "rmse": 4.584,
+        "mape_percent": 100.46,
+        "mape_valid_count": 2142,
+        "wape_percent": 64.64,
+        "r2_score": 0.6316,
+        "horizon_days": 30,
+        "sample_count": 120,
+        "per_step_metrics": {
+          "day_1": {
+            "mae": 2.008,
+            "rmse": 3.305,
+            "wape": 41.99,
+            "mape_percent": 76.3,
+            "mape_valid_count": 90,
+            "r2_score": 0.8338
+          },
+          "day_2": {
+            "mae": 1.842,
+            "rmse": 2.99,
+            "wape": 50.46,
+            "mape_percent": 82.16,
+            "mape_valid_count": 67,
+            "r2_score": 0.833
+          },
+          "day_3": {
+            "mae": 3.267,
+            "rmse": 6.367,
+            "wape": 193.1,
+            "mape_percent": 166.85,
+            "mape_valid_count": 55,
+            "r2_score": -2.8131
+          },
+          "day_4": {
+            "mae": 3.725,
+            "rmse": 7.521,
+            "wape": 319.29,
+            "mape_percent": 291.61,
+            "mape_valid_count": 52,
+            "r2_score": -10.7694
+          },
+          "day_5": {
+            "mae": 1.742,
+            "rmse": 2.719,
+            "wape": 46.65,
+            "mape_percent": 82.29,
+            "mape_valid_count": 77,
+            "r2_score": 0.8594
+          },
+          "day_6": {
+            "mae": 1.933,
+            "rmse": 3.334,
+            "wape": 37.0,
+            "mape_percent": 68.03,
+            "mape_valid_count": 89,
+            "r2_score": 0.8818
+          },
+          "day_7": {
+            "mae": 2.008,
+            "rmse": 3.221,
+            "wape": 46.53,
+            "mape_percent": 77.81,
+            "mape_valid_count": 73,
+            "r2_score": 0.8319
+          },
+          "day_8": {
+            "mae": 1.833,
+            "rmse": 2.978,
+            "wape": 42.88,
+            "mape_percent": 69.15,
+            "mape_valid_count": 76,
+            "r2_score": 0.8389
+          },
+          "day_9": {
+            "mae": 1.967,
+            "rmse": 3.44,
+            "wape": 51.42,
+            "mape_percent": 66.9,
+            "mape_valid_count": 78,
+            "r2_score": 0.7549
+          },
+          "day_10": {
+            "mae": 3.383,
+            "rmse": 6.224,
+            "wape": 214.81,
+            "mape_percent": 218.01,
+            "mape_valid_count": 56,
+            "r2_score": -1.9732
+          },
+          "day_11": {
+            "mae": 3.483,
+            "rmse": 7.039,
+            "wape": 225.95,
+            "mape_percent": 209.24,
+            "mape_valid_count": 55,
+            "r2_score": -5.4226
+          },
+          "day_12": {
+            "mae": 2.025,
+            "rmse": 3.659,
+            "wape": 48.99,
+            "mape_percent": 85.69,
+            "mape_valid_count": 69,
+            "r2_score": 0.819
+          },
+          "day_13": {
+            "mae": 1.767,
+            "rmse": 2.766,
+            "wape": 34.81,
+            "mape_percent": 66.43,
+            "mape_valid_count": 87,
+            "r2_score": 0.9143
+          },
+          "day_14": {
+            "mae": 1.908,
+            "rmse": 3.496,
+            "wape": 39.76,
+            "mape_percent": 64.08,
+            "mape_valid_count": 81,
+            "r2_score": 0.8493
+          },
+          "day_15": {
+            "mae": 2.067,
+            "rmse": 3.349,
+            "wape": 47.42,
+            "mape_percent": 77.04,
+            "mape_valid_count": 73,
+            "r2_score": 0.858
+          },
+          "day_16": {
+            "mae": 1.658,
+            "rmse": 2.625,
+            "wape": 42.89,
+            "mape_percent": 73.69,
+            "mape_valid_count": 74,
+            "r2_score": 0.8722
+          },
+          "day_17": {
+            "mae": 3.517,
+            "rmse": 7.088,
+            "wape": 243.93,
+            "mape_percent": 250.99,
+            "mape_valid_count": 54,
+            "r2_score": -6.0126
+          },
+          "day_18": {
+            "mae": 3.417,
+            "rmse": 6.704,
+            "wape": 229.05,
+            "mape_percent": 207.79,
+            "mape_valid_count": 53,
+            "r2_score": -3.9216
+          },
+          "day_19": {
+            "mae": 1.7,
+            "rmse": 2.683,
+            "wape": 43.13,
+            "mape_percent": 49.72,
+            "mape_valid_count": 73,
+            "r2_score": 0.867
+          },
+          "day_20": {
+            "mae": 1.733,
+            "rmse": 2.958,
+            "wape": 34.96,
+            "mape_percent": 59.94,
+            "mape_valid_count": 87,
+            "r2_score": 0.879
+          },
+          "day_21": {
+            "mae": 1.9,
+            "rmse": 3.416,
+            "wape": 37.32,
+            "mape_percent": 55.29,
+            "mape_valid_count": 83,
+            "r2_score": 0.8668
+          },
+          "day_22": {
+            "mae": 1.767,
+            "rmse": 2.658,
+            "wape": 38.76,
+            "mape_percent": 74.67,
+            "mape_valid_count": 85,
+            "r2_score": 0.9055
+          },
+          "day_23": {
+            "mae": 2.117,
+            "rmse": 3.943,
+            "wape": 58.93,
+            "mape_percent": 69.1,
+            "mape_valid_count": 81,
+            "r2_score": 0.5719
+          },
+          "day_24": {
+            "mae": 3.525,
+            "rmse": 6.684,
+            "wape": 240.34,
+            "mape_percent": 204.62,
+            "mape_valid_count": 51,
+            "r2_score": -3.6221
+          },
+          "day_25": {
+            "mae": 3.183,
+            "rmse": 6.053,
+            "wape": 188.18,
+            "mape_percent": 220.36,
+            "mape_valid_count": 48,
+            "r2_score": -0.5907
+          },
+          "day_26": {
+            "mae": 2.025,
+            "rmse": 3.424,
+            "wape": 48.02,
+            "mape_percent": 78.91,
+            "mape_valid_count": 79,
+            "r2_score": 0.8032
+          },
+          "day_27": {
+            "mae": 2.05,
+            "rmse": 3.173,
+            "wape": 45.81,
+            "mape_percent": 69.59,
+            "mape_valid_count": 76,
+            "r2_score": 0.8697
+          },
+          "day_28": {
+            "mae": 2.392,
+            "rmse": 7.769,
+            "wape": 49.31,
+            "mape_percent": 73.38,
+            "mape_valid_count": 73,
+            "r2_score": 0.6762
+          },
+          "day_29": {
+            "mae": 1.575,
+            "rmse": 2.407,
+            "wape": 36.49,
+            "mape_percent": 51.9,
+            "mape_valid_count": 76,
+            "r2_score": 0.9105
+          },
+          "day_30": {
+            "mae": 2.042,
+            "rmse": 3.086,
+            "wape": 58.33,
+            "mape_percent": 91.27,
+            "mape_valid_count": 71,
+            "r2_score": 0.8147
+          }
+        },
+        "inference_time_sec": 1.62,
+        "forecast_mode": "BASELINE_CONSTANT",
+        "eval_note": "1 origin window per series across 120 synthetic bank/group/component series (T=30 lookback -> H=30 recursive rollout)."
+      }
+    }
+  }
+}

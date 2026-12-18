@@ -293,6 +293,7 @@ class CoreBloodBankManagementTestCase(TestCase):
             date_of_birth=date(2000, 1, 1),
             gender="MALE",
             blood_group=BloodGroup.B_POSITIVE,
+            registered_bank=self.bank_1,
             last_donation_date=date.today() - timedelta(days=20)  # Only 20 days ago (< 56 days)
         )
 
@@ -313,6 +314,7 @@ class CoreBloodBankManagementTestCase(TestCase):
             date_of_birth=date(1985, 3, 10),
             gender="MALE",
             blood_group=BloodGroup.A_POSITIVE,
+            registered_bank=self.bank_1,
             is_permanently_deferred=True,
             deferral_reason="Reactive HIV screening"
         )
@@ -466,9 +468,24 @@ class CoreBloodBankManagementTestCase(TestCase):
         self.assertEqual(trans_resp.status_code, status.HTTP_200_OK)
         self.assertEqual(trans_resp.json()["status"], UnitStatus.AVAILABLE)
 
-        # Unit 2: Reactive TTI -> Auto-discard
+        # Unit 2: Reactive TTI on a distinct donation -> Auto-discard & defer donor without affecting clean donation
+        infected_donor = Donor.objects.create(
+            first_name="Reactive",
+            last_name="Donor",
+            national_id=f"NID-REAC-{uuid.uuid4().hex[:6].upper()}",
+            date_of_birth=date(1993, 4, 12),
+            gender="MALE",
+            blood_group=BloodGroup.B_POSITIVE
+        )
+        infected_donation = DonationRecord.objects.create(
+            donation_number=f"DIN-REAC-{uuid.uuid4().hex[:6].upper()}",
+            donor=infected_donor,
+            blood_bank=self.bank_1,
+            phlebotomist=self.bank_staff,
+            volume_ml=450
+        )
         unit_infected = BloodUnit.objects.create(
-            donation_record=self.base_donation,
+            donation_record=infected_donation,
             blood_bank=self.bank_1,
             unit_barcode=f"REAC-{uuid.uuid4().hex[:6].upper()}",
             blood_group=BloodGroup.B_POSITIVE,

@@ -1,11 +1,10 @@
 """
-Deep Bi-directional LSTM Network for Multi-Step Blood Demand Forecasting.
+Multi-Layer LSTM Network for Multi-Step Blood Demand Forecasting.
 
-Architecture:
-- 2-layer LSTM with hidden units (64, 32)
-- Recurrent dropout for regularization
-- Batch normalization and Dense projection
-- Multi-step horizon output projection (H = 1 to 30 days)
+Architecture (default checkpoints are unidirectional; bidirectional=True is optional):
+- 2-layer LSTM with hidden units (64) and recurrent dropout regularization
+- Dense MLP projection (hidden -> 32 -> 16 -> output_dim)
+- Native trained checkpoint horizon: 7 days (iterative rollout used for 14/30 days)
 """
 
 import torch

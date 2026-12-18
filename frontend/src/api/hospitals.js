@@ -1,73 +1,118 @@
 /**
- * Hospitals, Blood Banks, and Cold-Storage Units API.
+ * Hospitals, Blood Banks, Locations, and Cold-Storage Units API.
+ * Zero mock fallbacks; strict error propagation.
  */
 
-import { apiClient, safeApiCall } from './client';
-import { mockBloodBanks, mockHospitals } from './fixtures';
+import { apiClient, apiRequest, unwrapList } from './client';
 
 export const getBloodBanks = async () => {
-  const res = await safeApiCall(() => apiClient.get('/blood-banks/'), { results: mockBloodBanks });
-  return res?.results || res || mockBloodBanks;
+  const data = await apiRequest(
+    () => apiClient.get('/blood-banks/'),
+    'Failed to load blood banks.'
+  );
+  return unwrapList(data);
 };
 
 export const getBloodBankDetails = async (id) => {
-  const fallback = mockBloodBanks.find((b) => b.id === id) || mockBloodBanks[0];
-  return safeApiCall(() => apiClient.get(`/blood-banks/${id}/`), fallback);
+  return apiRequest(
+    () => apiClient.get(`/blood-banks/${id}/`),
+    'Failed to load blood bank details.'
+  );
 };
 
 export const getBankCapacity = async (id) => {
-  return safeApiCall(() => apiClient.get(`/blood-banks/${id}/capacity/`), {
-    total_capacity: 450,
-    operational_capacity: 420,
-    active_units_count: 3,
-  });
+  return apiRequest(
+    () => apiClient.get(`/blood-banks/${id}/capacity/`),
+    'Failed to load blood bank storage capacity.'
+  );
 };
 
-export const createBloodBank = async (data) => {
-  const fallback = {
-    id: `bb-${Date.now().toString().slice(-4)}`,
-    name: data.name,
-    license_number: data.license_number,
-    contact_phone: data.contact_phone,
-    contact_email: data.contact_email,
-    address: data.address,
-    city: data.city,
-    latitude: data.latitude || 12.9716,
-    longitude: data.longitude || 77.5946,
-  };
-  return safeApiCall(() => apiClient.post('/blood-banks/', data), fallback);
+export const createBloodBank = async (payload) => {
+  return apiRequest(
+    () => apiClient.post('/blood-banks/', payload),
+    'Failed to enroll blood bank.'
+  );
+};
+
+export const getBankLocations = async () => {
+  const data = await apiRequest(
+    () => apiClient.get('/bank-locations/'),
+    'Failed to load blood bank locations.'
+  );
+  return unwrapList(data);
 };
 
 export const getHospitals = async () => {
-  const res = await safeApiCall(() => apiClient.get('/hospitals/'), { results: mockHospitals });
-  return res?.results || res || mockHospitals;
+  const data = await apiRequest(
+    () => apiClient.get('/hospitals/'),
+    'Failed to load hospitals.'
+  );
+  return unwrapList(data);
 };
 
-export const createHospital = async (data) => {
-  const fallback = {
-    id: `hosp-${Date.now().toString().slice(-4)}`,
-    name: data.name,
-    license_number: data.license_number,
-    trauma_level: data.trauma_level || 'LEVEL_1',
-    trauma_level_display: data.trauma_level === 'LEVEL_1' ? 'Level 1 Comprehensive Trauma' : 'Level 2 Regional Trauma',
-    contact_phone: data.contact_phone,
-    contact_email: data.contact_email,
-    address: data.address,
-    city: data.city || 'Bengaluru',
-    latitude: data.latitude || 12.96,
-    longitude: data.longitude || 77.58,
-  };
-  return safeApiCall(() => apiClient.post('/hospitals/', data), fallback);
+export const createHospital = async (payload) => {
+  return apiRequest(
+    () => apiClient.post('/hospitals/', payload),
+    'Failed to enroll hospital facility.'
+  );
 };
 
 export const getStorageUnits = async (bankId) => {
-  const url = bankId ? `/storage-units/?blood_bank=${bankId}` : '/storage-units/';
-  const res = await safeApiCall(() => apiClient.get(url), { results: [] });
-  return res?.results || res || [];
+  const params = bankId ? { blood_bank: bankId } : {};
+  const data = await apiRequest(
+    () => apiClient.get('/storage-units/', { params }),
+    'Failed to load storage units.'
+  );
+  return unwrapList(data);
 };
 
-export const createStorageUnit = async (data) => {
-  return safeApiCall(() => apiClient.post('/storage-units/', data), { success: true, ...data });
+export const createStorageUnit = async (payload) => {
+  return apiRequest(
+    () => apiClient.post('/storage-units/', payload),
+    'Failed to create storage unit.'
+  );
+};
+
+export const updateStorageUnit = async (id, payload) => {
+  return apiRequest(
+    () => apiClient.patch(`/storage-units/${id}/`, payload),
+    'Failed to update storage unit.'
+  );
+};
+
+export const deleteStorageUnit = async (id) => {
+  return apiRequest(
+    () => apiClient.delete(`/storage-units/${id}/`),
+    'Failed to delete storage unit.'
+  );
+};
+
+export const getStorageUnitStatus = async (id) => {
+  return apiRequest(
+    () => apiClient.get(`/storage-units/${id}/status/`),
+    'Failed to load storage unit status.'
+  );
+};
+
+export const logStorageTemperature = async (id, temperature_c, notes = '') => {
+  return apiRequest(
+    () => apiClient.post(`/storage-units/${id}/log-temperature/`, { temperature_c, notes }),
+    'Failed to record storage temperature reading.'
+  );
+};
+
+export const createBankLocation = async (payload) => {
+  return apiRequest(
+    () => apiClient.post('/bank-locations/', payload),
+    'Failed to create blood bank location policy.'
+  );
+};
+
+export const updateBankLocation = async (id, payload) => {
+  return apiRequest(
+    () => apiClient.patch(`/bank-locations/${id}/`, payload),
+    'Failed to update blood bank location policy.'
+  );
 };
 
 export const hospitalsApi = {
@@ -75,6 +120,7 @@ export const hospitalsApi = {
   getBloodBankDetails,
   getBankCapacity,
   createBloodBank,
+  getBankLocations,
   getHospitals,
   createHospital,
   getStorageUnits,

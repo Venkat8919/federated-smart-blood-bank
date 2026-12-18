@@ -1,36 +1,34 @@
-import React, { useState, useEffect } from "react";
-import {
-  Droplet,
-  Plus,
-  ShieldCheck,
-  AlertTriangle,
-  Clock,
-  Thermometer,
-  Layers,
-  RefreshCw,
-  Search,
-  Filter
-} from "lucide-react";
+import React, { useState, useEffect, useCallback } from "react";
+import { Plus, ShieldCheck, AlertTriangle, Clock, Thermometer } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
 import {
   getInventoryUnits,
+  getComponents,
   createBloodUnit,
-  sweepExpiredUnits
+  sweepExpiredUnits,
+  discardUnit
 } from "../api/inventory";
+import { getBloodBanks, getStorageUnits } from "../api/hospitals";
+import { getDonations } from "../api/donors";
 import { SearchFilterBar } from "../components/common/SearchFilterBar";
 import { Modal } from "../components/common/Modal";
 import { LoadingSpinner } from "../components/common/LoadingSpinner";
 import { EmptyState } from "../components/common/EmptyState";
 import { ErrorAlert } from "../components/common/ErrorAlert";
 import { Badge } from "../components/common/Badge";
-import {
-  BLOOD_GROUPS,
-  BLOOD_COMPONENTS,
-  BLOOD_UNIT_STATUSES
-} from "../utils/constants";
-import { formatTimeRemaining, formatDateTime } from "../utils/formatters";
+import { BLOOD_GROUPS, BLOOD_UNIT_STATUSES } from "../utils/constants";
+import { formatTimeRemaining } from "../utils/formatters";
 
 export const BloodInventoryPage = () => {
+  const { user, isSystemAdmin, isBankAdmin, isBankStaff } = useAuth();
+  const canMutate = isSystemAdmin || isBankAdmin || isBankStaff;
+  const canSweep = isSystemAdmin || isBankAdmin;
+
   const [units, setUnits] = useState([]);
+  const [components, setComponents] = useState([]);
+  const [bloodBanks, setBloodBanks] = useState([]);
+  const [storageUnits, setStorageUnits] = useState([]);
+  const [donations, setDonations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [bloodGroupFilter, setBloodGroupFilter] = useState("ALL");
@@ -41,41 +39,73 @@ export const BloodInventoryPage = () => {
   const [error, setError] = useState(null);
   const [sweepMessage, setSweepMessage] = useState(null);
 
+  const getLocalNowInput = () => {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+
   const [formData, setFormData] = useState({
     unit_barcode: "",
-    blood_group: "O_NEGATIVE",
-    component: "comp-prbc",
+    donation_record: "",
+    blood_bank: user?.blood_bank || "",
+    blood_group: "O_POSITIVE",
+    component_type: "",
     volume_ml: 300,
-    storage_unit_name: "Main Red Cell Refrigerator (2-6°C)",
-    tti_status: "Certified Safe"
+    storage_unit: "",
+    collection_date: getLocalNowInput()
   });
 
-  const loadInventory = async () => {
+  const loadInventory = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
-      const data = await getInventoryUnits();
-      setUnits(data);
+      const [unitsData, compsData] = await Promise.all([
+        getInventoryUnits(),
+        getComponents()
+      ]);
+      setUnits(unitsData);
+      setComponents(compsData);
+
+      if (canMutate) {
+        const [banksData, storageData, donationsData] = await Promise.all([
+          getBloodBanks(),
+          getStorageUnits(),
+          getDonations()
+        ]);
+        setBloodBanks(banksData);
+        setStorageUnits(storageData);
+        setDonations(donationsData);
+        setFormData((prev) => ({
+          ...prev,
+          blood_bank: user?.blood_bank || prev.blood_bank || banksData[0]?.id || "",
+          component_type: prev.component_type || (compsData[0]?.id ? String(compsData[0].id) : ""),
+          donation_record: prev.donation_record || donationsData[0]?.id || "",
+          storage_unit: prev.storage_unit || storageData[0]?.id || ""
+        }));
+      }
     } catch (err) {
-      console.error(err);
+      setError(err.message || "Failed to load inventory.");
     } finally {
       setLoading(false);
     }
-  };
+  }, [canMutate, user?.blood_bank]);
 
   useEffect(() => {
     loadInventory();
-  }, []);
+  }, [loadInventory]);
 
   const handleSweepExpired = async () => {
+    setError(null);
+    setSweepMessage(null);
     try {
-      const result = await sweepExpiredUnits();
+      const result = await sweepExpiredUnits(user?.blood_bank || undefined);
       setSweepMessage(
-        `Automated sweep completed: ${result.expired_quarantined || 0} unit(s) quarantined.`
+        `Automated sweep completed: ${result.expired_units_swept ?? 0} unit(s) transitioned to EXPIRED.`
       );
-      setTimeout(() => setSweepMessage(null), 5000);
-      loadInventory();
+      await loadInventory();
     } catch (err) {
-      setError("Failed to run automated expiry sweep");
+      setError(err.message || "Failed to run automated expiry sweep.");
     }
   };
 
@@ -84,20 +114,36 @@ export const BloodInventoryPage = () => {
     setSubmitting(true);
     setError(null);
     try {
-      const newUnit = await createBloodUnit({
-        ...formData,
-        unit_barcode:
-          formData.unit_barcode ||
-          `BAG-${formData.blood_group.slice(0, 3)}-${Date.now().toString().slice(-4)}`
-      });
-      setUnits([newUnit, ...units]);
+      const payload = {
+        unit_barcode: formData.unit_barcode.trim(),
+        donation_record: formData.donation_record,
+        blood_bank: formData.blood_bank,
+        blood_group: formData.blood_group,
+        component_type: parseInt(formData.component_type, 10),
+        volume_ml: parseInt(formData.volume_ml, 10),
+        collection_date: formData.collection_date
+          ? new Date(formData.collection_date).toISOString()
+          : new Date().toISOString(),
+        status: "QUARANTINE"
+      };
+      if (formData.storage_unit) payload.storage_unit = formData.storage_unit;
+      await createBloodUnit(payload);
       setIsModalOpen(false);
+      setFormData((prev) => ({ ...prev, unit_barcode: "" }));
+      await loadInventory();
     } catch (err) {
-      setError(err.message || "Failed to catalog blood unit");
+      setError(err.message || "Failed to catalog blood unit.");
     } finally {
       setSubmitting(false);
     }
   };
+
+  const matchingStorageUnits = storageUnits.filter(
+    (su) => !formData.blood_bank || String(su.blood_bank) === String(formData.blood_bank)
+  );
+  const matchingDonations = donations.filter(
+    (dn) => !formData.blood_bank || String(dn.blood_bank) === String(formData.blood_bank)
+  );
 
   const filteredUnits = units.filter((u) => {
     const q = searchQuery.toLowerCase();
@@ -108,44 +154,47 @@ export const BloodInventoryPage = () => {
     const matchesGroup =
       bloodGroupFilter === "ALL" || u.blood_group === bloodGroupFilter;
     const matchesComp =
-      componentFilter === "ALL" ||
-      u.component_name?.toLowerCase().includes(componentFilter.toLowerCase());
+      componentFilter === "ALL" || String(u.component_type) === componentFilter;
     const matchesStatus =
       statusFilter === "ALL" || u.status === statusFilter;
-
     return matchesSearch && matchesGroup && matchesComp && matchesStatus;
   });
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black tracking-tight text-slate-900">
-            Certified Blood Unit Inventory
+            Blood Unit Inventory
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Independent barcode tracking, shelf-life chronometry, cold-chain storage allocation & TTI safety certification.
+            Live physical bag tracking, mandatory quarantine intake, shelf-life monitoring & verified TTI verdicts.
           </p>
         </div>
 
         <div className="flex items-center gap-3">
-          <button
-            onClick={handleSweepExpired}
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg border border-slate-300 transition"
-          >
-            <Clock className="w-3.5 h-3.5 text-amber-600" />
-            Sweep Expired Units
-          </button>
-          <button
-            onClick={() => setIsModalOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold rounded-lg shadow-xs transition"
-          >
-            <Plus className="w-4 h-4" />
-            Catalog New Unit
-          </button>
+          {canSweep && (
+            <button
+              onClick={handleSweepExpired}
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg border border-slate-300 transition"
+            >
+              <Clock className="w-3.5 h-3.5 text-amber-600" />
+              Sweep Expired Units
+            </button>
+          )}
+          {canMutate && (
+            <button
+              onClick={() => setIsModalOpen(true)}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold rounded-lg shadow-xs transition"
+            >
+              <Plus className="w-4 h-4" />
+              Catalog New Unit
+            </button>
+          )}
         </div>
       </div>
+
+      <ErrorAlert message={error} onDismiss={() => setError(null)} />
 
       {sweepMessage && (
         <div className="p-3 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-semibold flex items-center gap-2">
@@ -154,21 +203,17 @@ export const BloodInventoryPage = () => {
         </div>
       )}
 
-      {/* Filter and Search */}
       <SearchFilterBar
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        searchPlaceholder="Scan barcode or search by ID, blood group, component..."
+        searchPlaceholder="Search by barcode, blood group, or component..."
         filters={[
           {
             value: bloodGroupFilter,
             onChange: setBloodGroupFilter,
             options: [
               { label: "All Groups", value: "ALL" },
-              ...Object.entries(BLOOD_GROUPS).map(([k, v]) => ({
-                label: v.display,
-                value: k
-              }))
+              ...Object.entries(BLOOD_GROUPS).map(([k, v]) => ({ label: v.display, value: k }))
             ]
           },
           {
@@ -176,9 +221,7 @@ export const BloodInventoryPage = () => {
             onChange: setComponentFilter,
             options: [
               { label: "All Components", value: "ALL" },
-              { label: "PRBC", value: "PRBC" },
-              { label: "Platelets", value: "Platelet" },
-              { label: "FFP", value: "Plasma" }
+              ...components.map((c) => ({ label: c.name, value: String(c.id) }))
             ]
           },
           {
@@ -186,9 +229,7 @@ export const BloodInventoryPage = () => {
             onChange: setStatusFilter,
             options: [
               { label: "All Statuses", value: "ALL" },
-              { label: "Available Only", value: "AVAILABLE" },
-              { label: "Reserved", value: "RESERVED" },
-              { label: "Quarantine", value: "QUARANTINE" }
+              ...Object.entries(BLOOD_UNIT_STATUSES).map(([k, v]) => ({ label: v.label, value: k }))
             ]
           }
         ]}
@@ -201,13 +242,13 @@ export const BloodInventoryPage = () => {
       />
 
       {loading ? (
-        <LoadingSpinner message="Auditing physical inventory and cold units..." />
+        <LoadingSpinner message="Loading live physical blood inventory..." />
       ) : filteredUnits.length === 0 ? (
         <EmptyState
           title="No blood units found"
-          description="Try adjusting your filters or catalog a freshly fractionated blood unit."
-          actionLabel="Catalog Blood Unit"
-          onAction={() => setIsModalOpen(true)}
+          description="Try adjusting your filters or catalog a newly derived blood unit in quarantine."
+          actionLabel={canMutate ? "Catalog Blood Unit" : undefined}
+          onAction={canMutate ? () => setIsModalOpen(true) : undefined}
         />
       ) : (
         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
@@ -215,76 +256,94 @@ export const BloodInventoryPage = () => {
             <table className="w-full text-left text-xs text-slate-600">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-semibold uppercase tracking-wider">
                 <tr>
-                  <th className="px-5 py-3.5">Unit Barcode / DIN</th>
+                  <th className="px-5 py-3.5">Unit Barcode</th>
                   <th className="px-4 py-3.5">Blood Group</th>
-                  <th className="px-4 py-3.5">Fractionated Component</th>
+                  <th className="px-4 py-3.5">Component</th>
                   <th className="px-4 py-3.5">Storage Location</th>
                   <th className="px-4 py-3.5">Remaining Shelf Life</th>
-                  <th className="px-4 py-3.5">TTI Certification</th>
+                  <th className="px-4 py-3.5">TTI Panel</th>
                   <th className="px-4 py-3.5 text-right">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredUnits.map((unit) => {
                   const shelfLife = formatTimeRemaining(unit.expiry_date);
+                  const ttiSafe = unit.tti_test?.overall_safe === true;
+                  const ttiRecorded = Boolean(unit.tti_test);
                   return (
                     <tr key={unit.id} className="hover:bg-slate-50/80 transition">
                       <td className="px-5 py-4">
-                        <div className="font-mono font-bold text-slate-900 text-sm">
-                          {unit.unit_barcode}
-                        </div>
-                        <div className="text-[11px] text-slate-400">
-                          Vol: {unit.volume_ml} mL
-                        </div>
+                        <div className="font-mono font-bold text-slate-900 text-sm">{unit.unit_barcode}</div>
+                        <div className="text-[11px] text-slate-400">Vol: {unit.volume_ml} mL</div>
                       </td>
-
                       <td className="px-4 py-4">
                         <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-rose-100 text-rose-700 font-black text-xs border border-rose-200">
                           {unit.blood_group_display || unit.blood_group}
                         </span>
                       </td>
-
-                      <td className="px-4 py-4 font-semibold text-slate-800">
-                        {unit.component_name}
-                      </td>
-
+                      <td className="px-4 py-4 font-semibold text-slate-800">{unit.component_name}</td>
                       <td className="px-4 py-4">
                         <div className="flex items-center gap-1.5 font-medium text-slate-700">
                           <Thermometer className="w-3.5 h-3.5 text-rose-500" />
-                          <span>{unit.storage_unit_name}</span>
+                          <span>{unit.storage_unit_name || "Unassigned"}</span>
                         </div>
-                        <div className="text-[10px] text-slate-400">
-                          {unit.blood_bank_name}
-                        </div>
+                        <div className="text-[10px] text-slate-400">{unit.blood_bank_name}</div>
                       </td>
-
                       <td className="px-4 py-4">
                         <span
                           className={`font-semibold text-xs px-2.5 py-1 rounded-md border ${
-                            shelfLife.isExpiringSoon
+                            unit.is_expired
+                              ? "bg-rose-50 text-rose-800 border-rose-200"
+                              : shelfLife.isExpiringSoon
                               ? "bg-amber-50 text-amber-800 border-amber-200"
                               : "bg-slate-100 text-slate-700 border-slate-200"
                           }`}
                         >
-                          {shelfLife.text}
+                          {unit.is_expired ? "Expired" : shelfLife.text}
                         </span>
                       </td>
-
                       <td className="px-4 py-4">
-                        <span
-                          className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
-                            unit.tti_status?.includes("Safe")
-                              ? "text-emerald-700"
-                              : "text-amber-700"
-                          }`}
-                        >
-                          <ShieldCheck className="w-3.5 h-3.5" />
-                          {unit.tti_status}
-                        </span>
+                        {ttiSafe ? (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                            <ShieldCheck className="w-3.5 h-3.5" />
+                            Non-Reactive (Safe)
+                          </span>
+                        ) : ttiRecorded ? (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700">
+                            <AlertTriangle className="w-3.5 h-3.5" />
+                            Reactive / Unsafe
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700">
+                            <Clock className="w-3.5 h-3.5" />
+                            Pending Screening
+                          </span>
+                        )}
                       </td>
-
-                      <td className="px-4 py-4 text-right">
-                        <Badge status={unit.status}>{unit.status_display}</Badge>
+                      <td className="px-4 py-4 text-right space-y-1">
+                        <div>
+                          <Badge status={unit.status}>{unit.status_display}</Badge>
+                        </div>
+                        {canMutate && !["ISSUED_PATIENT", "TRANSFERRED", "EXPIRED", "DISCARDED_BIOHAZARD"].includes(unit.status) && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const reason = window.prompt(`Discard reason for unit ${unit.unit_barcode}:`);
+                              if (!reason || !reason.trim()) return;
+                              setError(null);
+                              try {
+                                await discardUnit(unit.id, reason.trim());
+                                setSweepMessage(`Unit ${unit.unit_barcode} discarded and logged.`);
+                                await loadData();
+                              } catch (err) {
+                                setError(err.message || "Failed to discard blood unit.");
+                              }
+                            }}
+                            className="text-[10px] font-semibold text-rose-600 hover:underline"
+                          >
+                            Discard
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );
@@ -295,39 +354,34 @@ export const BloodInventoryPage = () => {
         </div>
       )}
 
-      {/* Modal: Catalog New Unit */}
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title="Catalog Fractionated Blood Unit"
+        title="Catalog Blood Unit (Enters QUARANTINE)"
       >
         <ErrorAlert message={error} onDismiss={() => setError(null)} />
+        <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5 mb-3">
+          Clinical safety policy: all newly cataloged units enter inventory in <strong>QUARANTINE</strong> status until a 5-marker TTI panel clears them.
+        </p>
         <form onSubmit={handleCreateUnit} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                Unit Barcode / DIN
-              </label>
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Unit Barcode</label>
               <input
                 type="text"
+                required
                 value={formData.unit_barcode}
-                onChange={(e) =>
-                  setFormData({ ...formData, unit_barcode: e.target.value })
-                }
-                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-rose-500 focus:bg-white font-mono"
-                placeholder="Auto-generated if empty"
+                onChange={(e) => setFormData({ ...formData, unit_barcode: e.target.value })}
+                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg font-mono"
+                placeholder="ISBT-2026-0001"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                Blood Group
-              </label>
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Blood Group</label>
               <select
                 value={formData.blood_group}
-                onChange={(e) =>
-                  setFormData({ ...formData, blood_group: e.target.value })
-                }
-                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-rose-500 focus:bg-white"
+                onChange={(e) => setFormData({ ...formData, blood_group: e.target.value })}
+                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg"
               >
                 {Object.entries(BLOOD_GROUPS).map(([k, v]) => (
                   <option key={k} value={k}>
@@ -338,52 +392,98 @@ export const BloodInventoryPage = () => {
             </div>
           </div>
 
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Blood Bank</label>
+            <select
+              required
+              disabled={!isSystemAdmin && Boolean(user?.blood_bank)}
+              value={formData.blood_bank}
+              onChange={(e) => setFormData({ ...formData, blood_bank: e.target.value, storage_unit: "", donation_record: "" })}
+              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg disabled:opacity-70"
+            >
+              <option value="">-- Select Blood Bank --</option>
+              {bloodBanks.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Source Donation Record (DIN)</label>
+            <select
+              required
+              value={formData.donation_record}
+              onChange={(e) => setFormData({ ...formData, donation_record: e.target.value })}
+              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg"
+            >
+              <option value="">-- Select Donation Record --</option>
+              {matchingDonations.map((dn) => (
+                <option key={dn.id} value={dn.id}>
+                  {dn.donation_number} &mdash; {dn.donor_name}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                Component Type
-              </label>
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Component Type</label>
               <select
-                value={formData.component}
-                onChange={(e) =>
-                  setFormData({ ...formData, component: e.target.value })
-                }
-                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-rose-500 focus:bg-white"
+                required
+                value={formData.component_type}
+                onChange={(e) => setFormData({ ...formData, component_type: e.target.value })}
+                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg"
               >
-                <option value="comp-prbc">Packed Red Blood Cells (PRBC)</option>
-                <option value="comp-ffp">Fresh Frozen Plasma (FFP)</option>
-                <option value="comp-plt">Platelet Concentrate</option>
+                <option value="">-- Select Component --</option>
+                {components.map((c) => (
+                  <option key={c.id} value={String(c.id)}>
+                    {c.name} ({c.shelf_life_days}d)
+                  </option>
+                ))}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                Volume (mL)
-              </label>
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Volume (mL)</label>
               <input
                 type="number"
+                min={50}
+                max={600}
                 required
                 value={formData.volume_ml}
-                onChange={(e) =>
-                  setFormData({ ...formData, volume_ml: parseInt(e.target.value) })
-                }
-                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-rose-500 focus:bg-white"
+                onChange={(e) => setFormData({ ...formData, volume_ml: e.target.value })}
+                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg"
               />
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-              Storage Refrigerator / Chamber
-            </label>
-            <input
-              type="text"
-              required
-              value={formData.storage_unit_name}
-              onChange={(e) =>
-                setFormData({ ...formData, storage_unit_name: e.target.value })
-              }
-              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-rose-500 focus:bg-white"
-            />
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Collection Date &amp; Time</label>
+              <input
+                type="datetime-local"
+                required
+                value={formData.collection_date}
+                onChange={(e) => setFormData({ ...formData, collection_date: e.target.value })}
+                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Storage Unit (Optional)</label>
+              <select
+                value={formData.storage_unit}
+                onChange={(e) => setFormData({ ...formData, storage_unit: e.target.value })}
+                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg"
+              >
+                <option value="">-- Unassigned --</option>
+                {matchingStorageUnits.map((su) => (
+                  <option key={su.id} value={su.id}>
+                    {su.unit_name} ({su.target_temp_min}°C to {su.target_temp_max}°C)
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
@@ -396,10 +496,10 @@ export const BloodInventoryPage = () => {
             </button>
             <button
               type="submit"
-              disabled={submitting}
-              className="px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg shadow-xs transition disabled:opacity-50"
+              disabled={submitting || !formData.donation_record || !formData.component_type || !formData.blood_bank}
+              className="px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg transition disabled:opacity-50"
             >
-              {submitting ? "Cataloging..." : "Catalog Unit"}
+              {submitting ? "Cataloging..." : "Catalog Unit in Quarantine"}
             </button>
           </div>
         </form>

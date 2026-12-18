@@ -1,9 +1,8 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Droplet, User, Mail, Lock, Building, ArrowRight } from "lucide-react";
+import { Droplet, User, Mail, Lock, ArrowRight } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { ErrorAlert } from "../components/common/ErrorAlert";
-import { USER_ROLES } from "../utils/constants";
 
 export const RegisterPage = () => {
   const [formData, setFormData] = useState({
@@ -12,9 +11,7 @@ export const RegisterPage = () => {
     first_name: "",
     last_name: "",
     password: "",
-    role: USER_ROLES.BANK_STAFF,
-    blood_bank: "bb-001",
-    hospital: ""
+    password_confirm: ""
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -30,11 +27,22 @@ export const RegisterPage = () => {
     e.preventDefault();
     setLoading(true);
     setError(null);
+    if (formData.password !== formData.password_confirm) {
+      setError("Passwords do not match.");
+      setLoading(false);
+      return;
+    }
     try {
       await register(formData);
       navigate("/");
     } catch (err) {
-      setError(err.message || "Registration failed");
+      const data = err?.response?.data;
+      if (data && typeof data === "object") {
+        const firstMsg = Object.values(data).flat().join(" ");
+        setError(firstMsg || err.message || "Registration failed");
+      } else {
+        setError(err.message || "Registration failed");
+      }
     } finally {
       setLoading(false);
     }
@@ -50,16 +58,17 @@ export const RegisterPage = () => {
           FedBlood<span className="text-rose-500">.AI</span>
         </h2>
         <p className="mt-2 text-sm text-slate-300">
-          Institutional Member & Phlebotomist Registration
+          Public Blood Donor Account Registration
         </p>
       </div>
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-lg px-4">
         <div className="bg-white py-8 px-6 shadow-2xl rounded-2xl sm:px-10 border border-slate-100">
           <div className="mb-6">
-            <h3 className="text-lg font-bold text-slate-800">Enrollment Application</h3>
+            <h3 className="text-lg font-bold text-slate-800">Create Donor Account</h3>
             <p className="text-xs text-slate-500 mt-1">
-              Provide institutional credentials for network role authorization.
+              Public self-registration creates a Donor account. Blood bank and hospital staff
+              accounts must be provisioned and verified by a System Administrator.
             </p>
           </div>
 
@@ -136,39 +145,6 @@ export const RegisterPage = () => {
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                Authorized Role
-              </label>
-              <select
-                name="role"
-                value={formData.role}
-                onChange={handleChange}
-                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-rose-500 focus:bg-white"
-              >
-                <option value={USER_ROLES.BANK_STAFF}>Blood Bank Staff / Phlebotomist</option>
-                <option value={USER_ROLES.BANK_ADMIN}>Blood Bank Administrator</option>
-                <option value={USER_ROLES.HOSPITAL_STAFF}>Hospital Clinical Staff</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                Affiliated Healthcare Facility
-              </label>
-              <select
-                name="blood_bank"
-                value={formData.blood_bank}
-                onChange={handleChange}
-                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-rose-500 focus:bg-white"
-              >
-                <option value="bb-001">Metro Central Blood Bank (BLR-NODE-01)</option>
-                <option value="bb-002">Heritage Regional Blood Bank (MYS-NODE-02)</option>
-                <option value="bb-003">Apex Regional Transfusion Center (MNG-NODE-03)</option>
-                <option value="hosp-001">Victoria Comprehensive Trauma Hospital</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
                 Password
               </label>
               <div className="relative">
@@ -176,8 +152,28 @@ export const RegisterPage = () => {
                 <input
                   type="password"
                   required
+                  minLength={8}
                   name="password"
                   value={formData.password}
+                  onChange={handleChange}
+                  className="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-rose-500 focus:bg-white"
+                  placeholder="••••••••"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                Confirm Password
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  name="password_confirm"
+                  value={formData.password_confirm}
                   onChange={handleChange}
                   className="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-rose-500 focus:bg-white"
                   placeholder="••••••••"

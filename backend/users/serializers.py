@@ -6,9 +6,11 @@ Includes Registration, Login, Profile, Password Change, Reset, and Role Assignme
 from rest_framework import serializers
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from users.models import CustomUser, UserRoleAudit
 from hospitals.models import BloodBank, Hospital
 from common.models import UserRole
+from common.permissions import is_system_admin
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -60,22 +62,45 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         password = attrs.get("password")
         password_confirm = attrs.get("password_confirm")
-        if password_confirm and password != password_confirm:
+        if password_confirm is not None and password != password_confirm:
             raise serializers.ValidationError({"password_confirm": "Passwords do not match."})
 
         request = self.context.get("request")
-        requested_role = attrs.get("role", UserRole.DONOR)
+        is_admin_request = bool(request and is_system_admin(request.user))
 
-        # Public self-registration cannot claim System Admin or Bank Admin
-        is_admin_request = (
-            request and request.user and request.user.is_authenticated and
-            (request.user.role in [UserRole.SYSTEM_ADMIN, UserRole.SUPER_ADMIN] or request.user.is_superuser)
+        if not is_admin_request:
+            # Public self-registration may ONLY create un-affiliated DONOR accounts
+            if "role" in attrs and attrs["role"] != UserRole.DONOR:
+                raise serializers.ValidationError({
+                    "role": (
+                        "Privileged and staff roles cannot be self-assigned. "
+                        "Public self-registration creates Donor accounts only."
+                    )
+                })
+            if attrs.get("blood_bank") is not None:
+                raise serializers.ValidationError({
+                    "blood_bank": "Blood bank affiliation cannot be self-assigned during public registration."
+                })
+            if attrs.get("hospital") is not None:
+                raise serializers.ValidationError({
+                    "hospital": "Hospital affiliation cannot be self-assigned during public registration."
+                })
+            attrs["role"] = UserRole.DONOR
+            attrs["blood_bank"] = None
+            attrs["hospital"] = None
+        else:
+            attrs.setdefault("role", UserRole.DONOR)
+
+        candidate_user = CustomUser(
+            username=attrs.get("username", ""),
+            email=attrs.get("email", ""),
+            first_name=attrs.get("first_name", ""),
+            last_name=attrs.get("last_name", ""),
         )
-
-        if not is_admin_request and requested_role in [UserRole.SYSTEM_ADMIN, UserRole.SUPER_ADMIN, UserRole.BANK_ADMIN]:
-            raise serializers.ValidationError({
-                "role": "Administrative roles cannot be self-assigned. Contact a System Administrator."
-            })
+        try:
+            validate_password(password, user=candidate_user)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"password": list(exc.messages)})
 
         return attrs
 
@@ -151,18 +176,21 @@ class PasswordChangeSerializer(serializers.Serializer):
             raise serializers.ValidationError({"confirm_password": "New passwords do not match."})
         if attrs["old_password"] == attrs["new_password"]:
             raise serializers.ValidationError({"new_password": "New password cannot be the same as the old password."})
+        user = self.context["request"].user
+        try:
+            validate_password(attrs["new_password"], user=user)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"new_password": list(exc.messages)})
         return attrs
 
 
 class PasswordResetRequestSerializer(serializers.Serializer):
     """
-    Initiates password reset by email.
+    Initiates password reset by email without revealing account existence.
     """
     email = serializers.EmailField(required=True)
 
     def validate_email(self, value):
-        if not CustomUser.objects.filter(email__iexact=value).exists():
-            raise serializers.ValidationError("No account is associated with this email address.")
         return value.lower()
 
 
@@ -178,6 +206,10 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
     def validate(self, attrs):
         if attrs["new_password"] != attrs["confirm_password"]:
             raise serializers.ValidationError({"confirm_password": "Passwords do not match."})
+        try:
+            validate_password(attrs["new_password"])
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"new_password": list(exc.messages)})
         return attrs
 
 

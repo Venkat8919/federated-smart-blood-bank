@@ -64,7 +64,7 @@ class BloodBankFlowerClient(NumPyClient):
         elif self.model_type == "gru":
             self.model = DemandGRU(
                 input_dim=input_dim,
-                hidden_dim=64,
+                hidden_dim=48,
                 num_layers=2,
                 output_dim=output_dim,
                 dropout=0.2
@@ -111,10 +111,10 @@ class BloodBankFlowerClient(NumPyClient):
 
     def get_parameters(self, config: Dict[str, Union[bool, bytes, float, int, str]] = None) -> List[np.ndarray]:
         """
-        Extracts model weights as a list of NumPy ndarrays.
+        Extracts model weights as a list of detached NumPy ndarray copies.
         Contains purely numerical tensor weights; NO patient or clinical records.
         """
-        return [val.cpu().numpy() for _, val in self.model.state_dict().items()]
+        return [val.detach().cpu().numpy().copy() for _, val in self.model.state_dict().items()]
 
     def set_parameters(self, parameters: List[np.ndarray]) -> None:
         """

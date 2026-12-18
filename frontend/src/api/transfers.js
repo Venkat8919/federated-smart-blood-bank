@@ -1,184 +1,133 @@
 /**
- * Inter-Bank Blood Sharing, DSS Recommendations & Transfer Tracking API.
+ * Inter-Bank Blood Sharing, DSS Recommendations, Full Multi-Party Handshake,
+ * and Cold-Chain Telemetry API.
+ * Zero mock fallbacks; strictly backed by Django REST services.
  */
 
-import { apiClient, safeApiCall } from './client';
-import { mockTransfers } from './fixtures';
-
-export const mockShortagesList = [
-  {
-    id: "short-001",
-    report_number: "SHT-20261120-BLR-01",
-    blood_bank_name: "Metro Central Blood Bank (BLR-NODE-01)",
-    blood_group: "O_NEGATIVE",
-    blood_group_display: "O-",
-    component_name: "Packed Red Blood Cells (PRBC)",
-    quantity_needed: 4,
-    priority: "EMERGENCY_CODE_RED",
-    priority_display: "Emergency Code Red",
-    reason: "Trauma ICU surge depleted O- buffer below minimum 5 units threshold",
-    created_at: "2026-11-20T21:00:00Z"
-  },
-  {
-    id: "short-002",
-    report_number: "SHT-20261120-BLR-02",
-    blood_bank_name: "Metro Central Blood Bank (BLR-NODE-01)",
-    blood_group: "AB_NEGATIVE",
-    blood_group_display: "AB-",
-    component_name: "Packed Red Blood Cells (PRBC)",
-    quantity_needed: 2,
-    priority: "URGENT",
-    priority_display: "Urgent Need",
-    reason: "Pediatric cardiac bypass procedure scheduled tomorrow morning",
-    created_at: "2026-11-20T21:30:00Z"
-  }
-];
-
-export const mockSurplusList = [
-  {
-    blood_bank_name: "Heritage Regional Blood Bank (Mysuru)",
-    blood_group: "O_NEGATIVE",
-    blood_group_display: "O-",
-    component_name: "Packed Red Blood Cells (PRBC)",
-    surplus_quantity: 6,
-    storage_spec: "Monitored Refrigerator 2-6°C",
-  },
-  {
-    blood_bank_name: "Apex Regional Transfusion Center (Mangaluru)",
-    blood_group: "AB_POSITIVE",
-    blood_group_display: "AB+",
-    component_name: "Fresh Frozen Plasma (FFP)",
-    surplus_quantity: 12,
-    storage_spec: "Deep Freezer ≤ -20°C",
-  },
-  {
-    blood_bank_name: "Heritage Regional Blood Bank (Mysuru)",
-    blood_group: "A_POSITIVE",
-    blood_group_display: "A+",
-    component_name: "Packed Red Blood Cells (PRBC)",
-    surplus_quantity: 14,
-    storage_spec: "Monitored Refrigerator 2-6°C",
-  }
-];
-
-export const mockRecommendationsList = [
-  {
-    id: "rec-001",
-    supplying_bank_id: "bb-heritage-02",
-    supplying_bank_name: "Heritage Regional Blood Bank (Mysuru)",
-    supplying_bank_city: "Mysuru (142 km)",
-    distance_km: 142.5,
-    estimated_transit_hours: 3.1,
-    composite_tfi_score: 0.89,
-    available_surplus_units: 6,
-    blood_compatibility: "Identical ABO/Rh Match",
-    shelf_life_margin_hours: 720,
-  },
-  {
-    id: "rec-002",
-    supplying_bank_id: "bb-apex-03",
-    supplying_bank_name: "Apex Regional Transfusion Center (Mangaluru)",
-    supplying_bank_city: "Mangaluru (340 km)",
-    distance_km: 340.0,
-    estimated_transit_hours: 6.8,
-    composite_tfi_score: 0.73,
-    available_surplus_units: 4,
-    blood_compatibility: "Identical ABO/Rh Match",
-    shelf_life_margin_hours: 650,
-  }
-];
+import { apiClient, apiRequest, unwrapList } from './client';
 
 export const getTransfers = async (filters = {}) => {
-  const params = new URLSearchParams(filters).toString();
-  const url = `/transfers/${params ? `?${params}` : ''}`;
-  const fallback = { count: mockTransfers.length, results: mockTransfers };
-  const res = await safeApiCall(() => apiClient.get(url), fallback);
-  return res?.results || res || [];
+  const data = await apiRequest(
+    () => apiClient.get('/transfers/', { params: filters }),
+    'Failed to load inter-bank transfers.'
+  );
+  return unwrapList(data);
 };
 
 export const getTransferDetails = async (id) => {
-  const fallback = mockTransfers.find((t) => t.id === id) || mockTransfers[0];
-  return safeApiCall(() => apiClient.get(`/transfers/${id}/`), fallback);
-};
-
-export const initiateTransfer = async (transferData) => {
-  const fallback = {
-    id: `trf-${Date.now().toString().slice(-4)}`,
-    transfer_number: `TRF-20261121-${Date.now().toString().slice(-4)}`,
-    requesting_bank_name: "Metro Central Blood Bank (BLR-NODE-01)",
-    supplying_bank_name: "Heritage Regional Blood Bank (Mysuru)",
-    blood_group: "O_NEGATIVE",
-    blood_group_display: "O-",
-    component_name: "Packed Red Blood Cells (PRBC)",
-    units_requested: transferData.quantity || 4,
-    units_approved: transferData.quantity || 4,
-    priority: "EMERGENCY_CODE_RED",
-    priority_display: "Emergency Code Red",
-    status: "IN_TRANSIT",
-    status_display: "In Transit (Cold-Chain Verified)",
-    dispatch: {
-      shipping_container_code: "BOX-COOLER-88",
-      courier_service_name: "MediExpress Rapid Courier",
-      courier_contact: "+91-9988776655",
-      dispatch_temperature: 4.2,
-      dispatched_at: new Date().toISOString(),
-      temperature_readings: [
-        { temperature_celsius: 4.2, logged_at: "20:00", is_alert: false },
-        { temperature_celsius: 4.5, logged_at: "21:00", is_alert: false },
-      ]
-    },
-    created_at: new Date().toISOString()
-  };
-  return safeApiCall(() => apiClient.post('/transfers/', transferData), fallback);
-};
-
-export const getTransferRecommendations = async (shortageId) => {
-  return safeApiCall(
-    () => apiClient.get(`/transfers/recommendations/?shortage_id=${shortageId}`),
-    mockRecommendationsList
+  return apiRequest(
+    () => apiClient.get(`/transfers/${id}/`),
+    'Failed to load transfer details.'
   );
 };
 
-export const getSurplusInventory = async (bankId) => {
-  const url = bankId ? `/transfers/surplus/?blood_bank=${bankId}` : '/transfers/surplus/';
-  const res = await safeApiCall(() => apiClient.get(url), { surplus_inventory: mockSurplusList });
-  return res?.surplus_inventory || res || mockSurplusList;
+export const initiateTransfer = async (transferData) => {
+  return apiRequest(
+    () => apiClient.post('/transfers/', transferData),
+    'Failed to initiate inter-bank transfer request.'
+  );
 };
 
-export const getShortages = async (bankId) => {
-  const url = bankId ? `/shortages/?blood_bank=${bankId}` : '/shortages/';
-  const res = await safeApiCall(() => apiClient.get(url), { results: mockShortagesList });
-  return res?.results || res || mockShortagesList;
+export const supplierApproveTransfer = async (transferId, payload) => {
+  return apiRequest(
+    () => apiClient.post(`/transfers/${transferId}/supplier_approve/`, payload),
+    'Failed to approve and reserve transfer units.'
+  );
 };
 
-export const reportShortage = async (shortageData) => {
-  const fallback = {
-    id: `short-${Date.now().toString().slice(-4)}`,
-    report_number: `SHT-20261121-${Date.now().toString().slice(-4)}`,
-    blood_bank_name: "Metro Central Blood Bank (BLR-NODE-01)",
-    blood_group: shortageData.blood_group,
-    blood_group_display: shortageData.blood_group?.replace('_POSITIVE', '+').replace('_NEGATIVE', '-'),
-    component_name: "Packed Red Blood Cells (PRBC)",
-    quantity_needed: shortageData.quantity_needed,
-    priority: shortageData.priority,
-    priority_display: "Emergency Code Red",
-    reason: shortageData.reason,
-    created_at: new Date().toISOString()
-  };
-  return safeApiCall(() => apiClient.post('/shortages/', shortageData), fallback);
+export const supplierRejectTransfer = async (transferId, rejectionReason) => {
+  return apiRequest(
+    () =>
+      apiClient.post(`/transfers/${transferId}/supplier_reject/`, {
+        rejection_reason: rejectionReason,
+      }),
+    'Failed to reject transfer request.'
+  );
 };
 
-export const completeTransfer = async (transferId, verifyData) => {
-  return safeApiCall(
-    () => apiClient.post(`/transfers/${transferId}/verify_arrival/`, verifyData),
-    { success: true, transferId, ...verifyData }
+export const requesterConfirmTransfer = async (transferId, comments = '') => {
+  return apiRequest(
+    () => apiClient.post(`/transfers/${transferId}/requester_confirm/`, { comments }),
+    'Failed to confirm transfer terms.'
+  );
+};
+
+export const packageTransfer = async (transferId, notes = '') => {
+  return apiRequest(
+    () => apiClient.post(`/transfers/${transferId}/package/`, { notes }),
+    'Failed to mark transfer as packaged.'
   );
 };
 
 export const dispatchTransfer = async (transferId, dispatchData) => {
-  return safeApiCall(
+  return apiRequest(
     () => apiClient.post(`/transfers/${transferId}/dispatch/`, dispatchData),
-    { success: true, transferId, ...dispatchData }
+    'Failed to dispatch transfer shipment.'
+  );
+};
+
+export const addTelemetryReading = async (dispatchId, temperature) => {
+  return apiRequest(
+    () =>
+      apiClient.post(`/dispatches/${dispatchId}/add_telemetry/`, {
+        temperature,
+      }),
+    'Failed to log cold-chain telemetry reading.'
+  );
+};
+
+export const completeTransfer = async (transferId, verifyData) => {
+  return apiRequest(
+    () => apiClient.post(`/transfers/${transferId}/verify_arrival/`, verifyData),
+    'Failed to verify arrival and complete delivery.'
+  );
+};
+
+export const cancelTransfer = async (transferId, cancellationReason) => {
+  return apiRequest(
+    () =>
+      apiClient.post(`/transfers/${transferId}/cancel/`, {
+        cancellation_reason: cancellationReason,
+      }),
+    'Failed to cancel transfer.'
+  );
+};
+
+export const getTransferRecommendations = async (shortageIdOrParams) => {
+  const params =
+    typeof shortageIdOrParams === 'string'
+      ? { shortage_id: shortageIdOrParams }
+      : shortageIdOrParams;
+  const data = await apiRequest(
+    () => apiClient.get('/transfers/recommendations/', { params }),
+    'Failed to compute transfer DSS recommendations.'
+  );
+  return Array.isArray(data?.recommendations) ? data.recommendations : unwrapList(data);
+};
+
+export const getSurplusInventory = async (bankId, minDaysToExpiry = 2) => {
+  const params = { min_days_to_expiry: minDaysToExpiry };
+  if (bankId) params.blood_bank = bankId;
+  const data = await apiRequest(
+    () => apiClient.get('/transfers/surplus/', { params }),
+    'Failed to load regional surplus inventory.'
+  );
+  return Array.isArray(data?.surplus_inventory) ? data.surplus_inventory : unwrapList(data);
+};
+
+export const getShortages = async (bankId) => {
+  const params = bankId ? { blood_bank: bankId } : {};
+  const data = await apiRequest(
+    () => apiClient.get('/shortages/', { params }),
+    'Failed to load shortage reports.'
+  );
+  return unwrapList(data);
+};
+
+export const reportShortage = async (shortageData) => {
+  return apiRequest(
+    () => apiClient.post('/shortages/', shortageData),
+    'Failed to submit shortage report.'
   );
 };
 
@@ -186,10 +135,16 @@ export const transfersApi = {
   getTransfers,
   getTransferDetails,
   initiateTransfer,
+  supplierApproveTransfer,
+  supplierRejectTransfer,
+  requesterConfirmTransfer,
+  packageTransfer,
+  dispatchTransfer,
+  addTelemetryReading,
+  completeTransfer,
+  cancelTransfer,
   getRecommendations: getTransferRecommendations,
   getSurplus: getSurplusInventory,
   getShortages,
   reportShortage,
-  completeTransfer,
-  dispatchTransfer,
 };

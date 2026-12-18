@@ -30,14 +30,14 @@ class ShortageReportSerializer(serializers.ModelSerializer):
     class Meta:
         model = ShortageReport
         fields = "__all__"
-        read_only_fields = ["id", "created_at", "updated_at"]
+        read_only_fields = ["id", "report_number", "reported_by", "resolved_at", "created_at", "updated_at"]
 
 
 class ColdChainLogSerializer(serializers.ModelSerializer):
     class Meta:
         model = ColdChainLog
         fields = "__all__"
-        read_only_fields = ["id", "logged_at", "created_at", "updated_at"]
+        read_only_fields = ["id", "logged_at", "is_alert", "created_at", "updated_at"]
 
 
 class TransferDispatchSerializer(serializers.ModelSerializer):
@@ -47,7 +47,10 @@ class TransferDispatchSerializer(serializers.ModelSerializer):
     class Meta:
         model = TransferDispatch
         fields = "__all__"
-        read_only_fields = ["id", "dispatched_at", "created_at", "updated_at"]
+        read_only_fields = [
+            "id", "dispatched_at", "receiving_officer", "arrival_temperature",
+            "delivered_at", "is_cold_chain_breached", "created_at", "updated_at",
+        ]
 
 
 class TransferRecommendationSerializer(serializers.ModelSerializer):
@@ -85,6 +88,7 @@ class BloodTransferSerializer(serializers.ModelSerializer):
     requesting_bank_name = serializers.CharField(source="requesting_bank.name", read_only=True)
     supplying_bank_name = serializers.CharField(source="supplying_bank.name", read_only=True)
     component_name = serializers.CharField(source="component_type.name", read_only=True)
+    component_code = serializers.CharField(source="component_type.code", read_only=True)
     blood_group_display = serializers.CharField(source="get_blood_group_display", read_only=True)
     status_display = serializers.CharField(source="get_status_display", read_only=True)
     priority_display = serializers.CharField(source="get_priority_display", read_only=True)
@@ -92,13 +96,17 @@ class BloodTransferSerializer(serializers.ModelSerializer):
     dispatch = TransferDispatchSerializer(read_only=True)
     items = BloodTransferItemSerializer(many=True, read_only=True)
     approvals = TransferApprovalSerializer(many=True, read_only=True)
-    request_number = serializers.CharField(required=False)
+    request_number = serializers.CharField(read_only=True)
     transfer_number = serializers.CharField(source="request_number", read_only=True)
 
     class Meta:
         model = BloodTransfer
         fields = "__all__"
-        read_only_fields = ["id", "created_at", "updated_at"]
+        read_only_fields = [
+            "id", "request_number", "status", "units_approved",
+            "requester_officer", "supplier_officer", "clinical_verification_notes",
+            "rejection_reason", "cancellation_reason", "created_at", "updated_at",
+        ]
 
 
 class SurplusListingSerializer(serializers.ModelSerializer):

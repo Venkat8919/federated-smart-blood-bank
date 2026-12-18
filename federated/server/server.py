@@ -73,7 +73,7 @@ class FederatedServerCoordinator:
         elif self.model_type == "gru":
             self.global_model = DemandGRU(
                 input_dim=input_dim,
-                hidden_dim=64,
+                hidden_dim=48,
                 num_layers=2,
                 output_dim=output_dim,
                 dropout=0.2

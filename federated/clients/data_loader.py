@@ -8,6 +8,7 @@ its own partitioned directory.
 
 import os
 import json
+from pathlib import Path
 import numpy as np
 import pandas as pd
 import torch
@@ -19,6 +20,8 @@ from ml.training.dataset import (
     BloodDemandDataset
 )
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
 
 class IsolatedClientDataLoader:
     """
@@ -28,12 +31,14 @@ class IsolatedClientDataLoader:
     def __init__(
         self,
         client_id: str,
-        base_dir: str = "ml/data/federated_clients",
-        metadata_path: str = "ml/data/processed/metadata.json",
+        base_dir: str = None,
+        metadata_path: str = None,
         seq_len: int = 30,
         horizon: int = 7,
         batch_size: int = 128
     ):
+        base_dir = base_dir or str(REPO_ROOT / "ml" / "data" / "federated_clients")
+        metadata_path = metadata_path or str(REPO_ROOT / "ml" / "data" / "processed" / "metadata.json")
         self.client_id = client_id
         self.client_dir = os.path.join(base_dir, client_id)
         self.seq_len = seq_len

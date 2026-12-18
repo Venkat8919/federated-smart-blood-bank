@@ -46,7 +46,22 @@ export const changePassword = async (passwordData) => {
   const response = await apiClient.post('/auth/password-change/', {
     old_password: passwordData.current_password || passwordData.old_password,
     new_password: passwordData.new_password,
-    new_password_confirm: passwordData.confirm_password || passwordData.new_password,
+    confirm_password: passwordData.confirm_password || passwordData.new_password,
+  });
+  return response.data;
+};
+
+export const requestPasswordReset = async (email) => {
+  const response = await apiClient.post('/auth/password-reset/', { email });
+  return response.data;
+};
+
+export const confirmPasswordReset = async ({ uidb64, token, new_password, confirm_password }) => {
+  const response = await apiClient.post('/auth/password-reset-confirm/', {
+    uidb64,
+    token,
+    new_password,
+    confirm_password: confirm_password || new_password,
   });
   return response.data;
 };

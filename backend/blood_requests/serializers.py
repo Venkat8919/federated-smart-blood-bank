@@ -1,9 +1,23 @@
 """
-Serializers for Blood Requisitions, Items, and Fulfillments.
+Serializers for Blood Requisitions, Items, Fulfillments, and Lifecycle Audit Events.
 """
 
 from rest_framework import serializers
-from blood_requests.models import BloodRequisition, RequisitionItem, FulfillmentLog
+from blood_requests.models import (
+    BloodRequisition,
+    RequisitionItem,
+    FulfillmentLog,
+    RequisitionAuditEvent,
+)
+
+
+class RequisitionAuditEventSerializer(serializers.ModelSerializer):
+    actor_name = serializers.CharField(source="actor.username", read_only=True)
+
+    class Meta:
+        model = RequisitionAuditEvent
+        fields = "__all__"
+        read_only_fields = ["id", "created_at", "updated_at"]
 
 
 class FulfillmentLogSerializer(serializers.ModelSerializer):
@@ -30,11 +44,26 @@ class RequisitionItemSerializer(serializers.ModelSerializer):
 class BloodRequisitionSerializer(serializers.ModelSerializer):
     hospital_name = serializers.CharField(source="hospital.name", read_only=True)
     target_blood_bank_name = serializers.CharField(source="target_blood_bank.name", read_only=True)
+    requested_by_name = serializers.CharField(source="requested_by.username", read_only=True)
+    approved_by_name = serializers.CharField(source="approved_by.username", read_only=True)
     urgency_display = serializers.CharField(source="get_urgency_display", read_only=True)
     status_display = serializers.CharField(source="get_status_display", read_only=True)
     items = RequisitionItemSerializer(many=True, read_only=True)
+    audit_events = RequisitionAuditEventSerializer(many=True, read_only=True)
 
     class Meta:
         model = BloodRequisition
         fields = "__all__"
-        read_only_fields = ["id", "created_at", "updated_at"]
+        read_only_fields = [
+            "id",
+            "status",
+            "requested_by",
+            "approved_by",
+            "approved_at",
+            "dispatched_at",
+            "completed_at",
+            "rejection_reason",
+            "cancellation_reason",
+            "created_at",
+            "updated_at",
+        ]

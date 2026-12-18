@@ -5,9 +5,11 @@ and backend RBAC permission enforcement.
 """
 
 import os
+import re
 import sys
 import uuid
 from pathlib import Path
+from django.core import mail
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 BACKEND_DIR = ROOT_DIR / "backend"
@@ -261,7 +263,8 @@ class AuthenticationRBACTestCase(TestCase):
         self.assertEqual(new_login.status_code, status.HTTP_200_OK)
 
     def test_07_password_reset_workflow(self):
-        """Verify complete password reset workflow (request token -> confirm new password)."""
+        """Verify password reset sends token out-of-band via email and never exposes tokens in HTTP JSON."""
+        mail.outbox.clear()
         # 1. Request reset token
         req_resp = self.client.post(
             "/api/v1/auth/password-reset/",
@@ -269,8 +272,12 @@ class AuthenticationRBACTestCase(TestCase):
             content_type="application/json"
         )
         self.assertEqual(req_resp.status_code, status.HTTP_200_OK)
-        uidb64 = req_resp.json()["uidb64"]
-        token = req_resp.json()["token"]
+        self.assertNotIn("uidb64", req_resp.json())
+        self.assertNotIn("token", req_resp.json())
+        self.assertEqual(len(mail.outbox), 1)
+        body = mail.outbox[0].body
+        uidb64 = re.search(r"uidb64=([^&\s]+)", body).group(1)
+        token = re.search(r"token=([^&\s]+)", body).group(1)
 
         # 2. Confirm reset with token
         confirm_resp = self.client.post(

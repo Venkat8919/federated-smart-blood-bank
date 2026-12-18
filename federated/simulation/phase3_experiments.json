@@ -1,0 +1,1229 @@
+{
+  "generated_at": "2026-12-18T17:45:01.369957Z",
+  "dataset_label": "SYNTHETIC_BENCHMARK",
+  "random_seed": 42,
+  "raw_dataset_bytes": 112309021,
+  "raw_dataset_mb": 107.11,
+  "privacy_note": "Weight-only payload structure audited (float32 numpy tensors, zero raw clinical records, SHA-256 digest logged). Formal Differential Privacy (DP-SGD), Secure Aggregation (SecAgg), and gRPC mTLS are NOT implemented in this run.",
+  "local_only_baselines": {
+    "BB-METRO-01": {
+      "bank_name": "Metro Central Blood Bank",
+      "train_examples": 30200,
+      "train_loss": 0.19569,
+      "parameter_delta_l2_norm": 0.0,
+      "local_test_metrics": {
+        "mae": 2.249,
+        "rmse": 4.942,
+        "mape_percent": 62.6,
+        "mape_valid_count": 8342,
+        "wape_percent": 42.27,
+        "r2_score": 0.7798,
+        "horizon_days": 7,
+        "sample_count": 1800,
+        "per_step_metrics": {
+          "day_1": {
+            "mae": 2.407,
+            "rmse": 5.079,
+            "wape": 45.55,
+            "mape_percent": 67.58,
+            "mape_valid_count": 1197,
+            "r2_score": 0.7567
+          },
+          "day_2": {
+            "mae": 2.412,
+            "rmse": 5.159,
+            "wape": 46.31,
+            "mape_percent": 67.31,
+            "mape_valid_count": 1188,
+            "r2_score": 0.7468
+          },
+          "day_3": {
+            "mae": 2.287,
+            "rmse": 4.828,
+            "wape": 43.81,
+            "mape_percent": 69.18,
+            "mape_valid_count": 1188,
+            "r2_score": 0.7786
+          },
+          "day_4": {
+            "mae": 2.087,
+            "rmse": 4.41,
+            "wape": 39.39,
+            "mape_percent": 58.72,
+            "mape_valid_count": 1190,
+            "r2_score": 0.8199
+          },
+          "day_5": {
+            "mae": 2.37,
+            "rmse": 5.285,
+            "wape": 43.64,
+            "mape_percent": 68.32,
+            "mape_valid_count": 1195,
+            "r2_score": 0.7633
+          },
+          "day_6": {
+            "mae": 2.212,
+            "rmse": 5.074,
+            "wape": 40.84,
+            "mape_percent": 56.39,
+            "mape_valid_count": 1193,
+            "r2_score": 0.781
+          },
+          "day_7": {
+            "mae": 1.969,
+            "rmse": 4.704,
+            "wape": 36.55,
+            "mape_percent": 50.67,
+            "mape_valid_count": 1191,
+            "r2_score": 0.8102
+          }
+        }
+      },
+      "global_test_metrics": {
+        "mae": 1.756,
+        "rmse": 3.561,
+        "mape_percent": 62.09,
+        "mape_valid_count": 22949,
+        "wape_percent": 48.52,
+        "r2_score": 0.7744,
+        "horizon_days": 7,
+        "sample_count": 5400,
+        "per_step_metrics": {
+          "day_1": {
+            "mae": 1.869,
+            "rmse": 3.729,
+            "wape": 51.86,
+            "mape_percent": 66.25,
+            "mape_valid_count": 3296,
+            "r2_score": 0.7437
+          },
+          "day_2": {
+            "mae": 1.881,
+            "rmse": 3.826,
+            "wape": 53.09,
+            "mape_percent": 66.85,
+            "mape_valid_count": 3261,
+            "r2_score": 0.7271
+          },
+          "day_3": {
+            "mae": 1.839,
+            "rmse": 3.589,
+            "wape": 51.79,
+            "mape_percent": 69.3,
+            "mape_valid_count": 3259,
+            "r2_score": 0.7605
+          },
+          "day_4": {
+            "mae": 1.681,
+            "rmse": 3.254,
+            "wape": 46.55,
+            "mape_percent": 59.79,
+            "mape_valid_count": 3272,
+            "r2_score": 0.8083
+          },
+          "day_5": {
+            "mae": 1.854,
+            "rmse": 3.751,
+            "wape": 50.28,
+            "mape_percent": 67.36,
+            "mape_valid_count": 3295,
+            "r2_score": 0.762
+          },
+          "day_6": {
+            "mae": 1.641,
+            "rmse": 3.489,
+            "wape": 44.54,
+            "mape_percent": 55.18,
+            "mape_valid_count": 3293,
+            "r2_score": 0.7934
+          },
+          "day_7": {
+            "mae": 1.525,
+            "rmse": 3.239,
+            "wape": 41.77,
+            "mape_percent": 49.94,
+            "mape_valid_count": 3273,
+            "r2_score": 0.8202
+          }
+        }
+      },
+      "train_duration_sec": 10.82
+    },
+    "BB-HERITAGE-02": {
+      "bank_name": "Heritage Regional Blood Bank",
+      "train_examples": 30200,
+      "train_loss": 0.08738,
+      "parameter_delta_l2_norm": 0.0,
+      "local_test_metrics": {
+        "mae": 1.468,
+        "rmse": 2.642,
+        "mape_percent": 60.92,
+        "mape_valid_count": 7290,
+        "wape_percent": 51.89,
+        "r2_score": 0.7577,
+        "horizon_days": 7,
+        "sample_count": 1800,
+        "per_step_metrics": {
+          "day_1": {
+            "mae": 1.525,
+            "rmse": 2.764,
+            "wape": 54.21,
+            "mape_percent": 62.34,
+            "mape_valid_count": 1038,
+            "r2_score": 0.7288
+          },
+          "day_2": {
+            "mae": 1.535,
+            "rmse": 2.844,
+            "wape": 55.73,
+            "mape_percent": 64.62,
+            "mape_valid_count": 1030,
+            "r2_score": 0.7069
+          },
+          "day_3": {
+            "mae": 1.503,
+            "rmse": 2.667,
+            "wape": 54.15,
+            "mape_percent": 63.85,
+            "mape_valid_count": 1033,
+            "r2_score": 0.7462
+          },
+          "day_4": {
+            "mae": 1.419,
+            "rmse": 2.509,
+            "wape": 50.1,
+            "mape_percent": 59.08,
+            "mape_valid_count": 1042,
+            "r2_score": 0.7832
+          },
+          "day_5": {
+            "mae": 1.512,
+            "rmse": 2.728,
+            "wape": 52.47,
+            "mape_percent": 65.0,
+            "mape_valid_count": 1050,
+            "r2_score": 0.7497
+          },
+          "day_6": {
+            "mae": 1.438,
+            "rmse": 2.581,
+            "wape": 49.91,
+            "mape_percent": 59.63,
+            "mape_valid_count": 1052,
+            "r2_score": 0.7752
+          },
+          "day_7": {
+            "mae": 1.343,
+            "rmse": 2.371,
+            "wape": 46.92,
+            "mape_percent": 52.02,
+            "mape_valid_count": 1045,
+            "r2_score": 0.8089
+          }
+        }
+      },
+      "global_test_metrics": {
+        "mae": 1.827,
+        "rmse": 4.01,
+        "mape_percent": 57.79,
+        "mape_valid_count": 22949,
+        "wape_percent": 50.49,
+        "r2_score": 0.7139,
+        "horizon_days": 7,
+        "sample_count": 5400,
+        "per_step_metrics": {
+          "day_1": {
+            "mae": 1.875,
+            "rmse": 3.978,
+            "wape": 52.03,
+            "mape_percent": 59.44,
+            "mape_valid_count": 3296,
+            "r2_score": 0.7083
+          },
+          "day_2": {
+            "mae": 1.875,
+            "rmse": 4.028,
+            "wape": 52.93,
+            "mape_percent": 61.14,
+            "mape_valid_count": 3261,
+            "r2_score": 0.6975
+          },
+          "day_3": {
+            "mae": 1.859,
+            "rmse": 3.88,
+            "wape": 52.34,
+            "mape_percent": 60.47,
+            "mape_valid_count": 3259,
+            "r2_score": 0.7201
+          },
+          "day_4": {
+            "mae": 1.761,
+            "rmse": 3.791,
+            "wape": 48.78,
+            "mape_percent": 56.0,
+            "mape_valid_count": 3272,
+            "r2_score": 0.7397
+          },
+          "day_5": {
+            "mae": 1.91,
+            "rmse": 4.268,
+            "wape": 51.79,
+            "mape_percent": 61.03,
+            "mape_valid_count": 3295,
+            "r2_score": 0.6918
+          },
+          "day_6": {
+            "mae": 1.818,
+            "rmse": 4.168,
+            "wape": 49.35,
+            "mape_percent": 56.55,
+            "mape_valid_count": 3293,
+            "r2_score": 0.7053
+          },
+          "day_7": {
+            "mae": 1.692,
+            "rmse": 3.933,
+            "wape": 46.33,
+            "mape_percent": 49.86,
+            "mape_valid_count": 3273,
+            "r2_score": 0.7349
+          }
+        }
+      },
+      "train_duration_sec": 10.29
+    },
+    "BB-APEX-03": {
+      "bank_name": "Apex Regional Transfusion Center",
+      "train_examples": 30200,
+      "train_loss": 0.07421,
+      "parameter_delta_l2_norm": 0.0,
+      "local_test_metrics": {
+        "mae": 1.416,
+        "rmse": 2.409,
+        "mape_percent": 52.04,
+        "mape_valid_count": 7317,
+        "wape_percent": 52.31,
+        "r2_score": 0.7627,
+        "horizon_days": 7,
+        "sample_count": 1800,
+        "per_step_metrics": {
+          "day_1": {
+            "mae": 1.468,
+            "rmse": 2.505,
+            "wape": 54.09,
+            "mape_percent": 51.84,
+            "mape_valid_count": 1061,
+            "r2_score": 0.742
+          },
+          "day_2": {
+            "mae": 1.456,
+            "rmse": 2.533,
+            "wape": 54.63,
+            "mape_percent": 56.17,
+            "mape_valid_count": 1043,
+            "r2_score": 0.7326
+          },
+          "day_3": {
+            "mae": 1.438,
+            "rmse": 2.44,
+            "wape": 54.07,
+            "mape_percent": 57.33,
+            "mape_valid_count": 1038,
+            "r2_score": 0.7504
+          },
+          "day_4": {
+            "mae": 1.35,
+            "rmse": 2.257,
+            "wape": 50.0,
+            "mape_percent": 46.86,
+            "mape_valid_count": 1040,
+            "r2_score": 0.7914
+          },
+          "day_5": {
+            "mae": 1.445,
+            "rmse": 2.449,
+            "wape": 52.5,
+            "mape_percent": 52.69,
+            "mape_valid_count": 1050,
+            "r2_score": 0.7604
+          },
+          "day_6": {
+            "mae": 1.414,
+            "rmse": 2.412,
+            "wape": 51.37,
+            "mape_percent": 52.98,
+            "mape_valid_count": 1048,
+            "r2_score": 0.7682
+          },
+          "day_7": {
+            "mae": 1.342,
+            "rmse": 2.254,
+            "wape": 49.57,
+            "mape_percent": 46.38,
+            "mape_valid_count": 1037,
+            "r2_score": 0.7927
+          }
+        }
+      },
+      "global_test_metrics": {
+        "mae": 1.925,
+        "rmse": 4.392,
+        "mape_percent": 55.89,
+        "mape_valid_count": 22949,
+        "wape_percent": 53.19,
+        "r2_score": 0.6567,
+        "horizon_days": 7,
+        "sample_count": 5400,
+        "per_step_metrics": {
+          "day_1": {
+            "mae": 1.969,
+            "rmse": 4.308,
+            "wape": 54.64,
+            "mape_percent": 56.01,
+            "mape_valid_count": 3296,
+            "r2_score": 0.6579
+          },
+          "day_2": {
+            "mae": 1.957,
+            "rmse": 4.374,
+            "wape": 55.25,
+            "mape_percent": 60.17,
+            "mape_valid_count": 3261,
+            "r2_score": 0.6433
+          },
+          "day_3": {
+            "mae": 1.947,
+            "rmse": 4.272,
+            "wape": 54.83,
+            "mape_percent": 60.88,
+            "mape_valid_count": 3259,
+            "r2_score": 0.6607
+          },
+          "day_4": {
+            "mae": 1.817,
+            "rmse": 4.058,
+            "wape": 50.32,
+            "mape_percent": 49.75,
+            "mape_valid_count": 3272,
+            "r2_score": 0.7018
+          },
+          "day_5": {
+            "mae": 1.99,
+            "rmse": 4.607,
+            "wape": 53.97,
+            "mape_percent": 57.75,
+            "mape_valid_count": 3295,
+            "r2_score": 0.641
+          },
+          "day_6": {
+            "mae": 1.927,
+            "rmse": 4.584,
+            "wape": 52.31,
+            "mape_percent": 56.3,
+            "mape_valid_count": 3293,
+            "r2_score": 0.6435
+          },
+          "day_7": {
+            "mae": 1.867,
+            "rmse": 4.517,
+            "wape": 51.12,
+            "mape_percent": 50.43,
+            "mape_valid_count": 3273,
+            "r2_score": 0.6503
+          }
+        }
+      },
+      "train_duration_sec": 10.05
+    }
+  },
+  "federated_full_3of3": {
+    "experiment_name": "phase3_fedavg_lstm_full_3of3",
+    "model_type": "lstm",
+    "num_rounds": 4,
+    "local_epochs": 1,
+    "learning_rate": 0.001,
+    "random_seed": 42,
+    "dropout_enabled": false,
+    "dropout_schedule": {},
+    "total_clients_configured": 3,
+    "initial_weights_sha256": "c17dc4f96e8176a38a0873a5172187404f591c17270e5604bf2c4f027c0adf01",
+    "final_weights_sha256": "fdcfcc3e25c8afba609bc8fc304cb2969ec79da5ed620e1bea86fc7952c292b1",
+    "weights_changed_from_init": true,
+    "total_communication_bytes": 6602400,
+    "total_communication_mb": 6.3,
+    "raw_dataset_bytes": 112309021,
+    "raw_dataset_mb": 107.11,
+    "total_duration_seconds": 70.91,
+    "final_global_test_metrics": {
+      "mae": 1.519,
+      "rmse": 3.113,
+      "mape_percent": 42.92,
+      "mape_valid_count": 22949,
+      "wape_percent": 41.97,
+      "r2_score": 0.8275,
+      "horizon_days": 7,
+      "sample_count": 5400,
+      "per_step_metrics": {
+        "day_1": {
+          "mae": 1.5,
+          "rmse": 2.978,
+          "wape": 41.62,
+          "mape_percent": 40.82,
+          "mape_valid_count": 3296,
+          "r2_score": 0.8366
+        },
+        "day_2": {
+          "mae": 1.477,
+          "rmse": 2.959,
+          "wape": 41.69,
+          "mape_percent": 44.12,
+          "mape_valid_count": 3261,
+          "r2_score": 0.8368
+        },
+        "day_3": {
+          "mae": 1.526,
+          "rmse": 3.033,
+          "wape": 42.95,
+          "mape_percent": 44.99,
+          "mape_valid_count": 3259,
+          "r2_score": 0.829
+        },
+        "day_4": {
+          "mae": 1.497,
+          "rmse": 2.976,
+          "wape": 41.47,
+          "mape_percent": 41.85,
+          "mape_valid_count": 3272,
+          "r2_score": 0.8397
+        },
+        "day_5": {
+          "mae": 1.575,
+          "rmse": 3.299,
+          "wape": 42.72,
+          "mape_percent": 44.69,
+          "mape_valid_count": 3295,
+          "r2_score": 0.8159
+        },
+        "day_6": {
+          "mae": 1.503,
+          "rmse": 3.181,
+          "wape": 40.81,
+          "mape_percent": 41.04,
+          "mape_valid_count": 3293,
+          "r2_score": 0.8283
+        },
+        "day_7": {
+          "mae": 1.554,
+          "rmse": 3.343,
+          "wape": 42.54,
+          "mape_percent": 42.95,
+          "mape_valid_count": 3273,
+          "r2_score": 0.8084
+        }
+      }
+    },
+    "checkpoint_path": "C:\\Users\\venka\\Desktop\\smartbloodbank\\federated\\checkpoints\\phase3_fedavg_lstm_full.pt",
+    "checkpoint_sha256": "92bd58d7e95dfd119a63c1a3ad0eda73543799c32541a8b4b06dcae630d18860",
+    "privacy_note": "Weight-only payload structure audited (float32 numpy tensors, zero raw clinical records, SHA-256 digest logged). Formal Differential Privacy (DP-SGD), Secure Aggregation (SecAgg), and gRPC mTLS are NOT implemented in this run.",
+    "execution_mode": "FLOWER_IN_PROCESS_ORCHESTRATION",
+    "history": [
+      {
+        "round": 1,
+        "participating_clients": [
+          "BB-METRO-01",
+          "BB-HERITAGE-02",
+          "BB-APEX-03"
+        ],
+        "dropped_clients": [],
+        "train_loss": 0.14866,
+        "client_train_losses": {
+          "BB-METRO-01": 0.24243,
+          "BB-HERITAGE-02": 0.10933,
+          "BB-APEX-03": 0.09422
+        },
+        "fed_val_loss": 0.10365,
+        "fed_val_mae": 2.086,
+        "fed_val_rmse": 4.682,
+        "fed_val_wape": 56.0067,
+        "global_test_loss": 0.0948,
+        "global_test_mae": 2.038,
+        "global_test_rmse": 4.1,
+        "global_test_wape": 56.31,
+        "global_test_mape": 60.08,
+        "global_test_r2": 0.7008,
+        "parameter_delta_l2_norm": 6.0514,
+        "fedavg_max_abs_diff": 3e-08,
+        "global_weights_sha256": "05792ff2ba7e5ee7f1caeabff8dd3fa9c9738c0c4918240c81e7b2dbfdc05e66",
+        "round_bytes": 1650600,
+        "cumulative_bytes": 1650600,
+        "duration_seconds": 19.38,
+        "client_records": [
+          {
+            "client_id": "BB-METRO-01",
+            "bank_name": "Metro Central Blood Bank",
+            "participated": true,
+            "failure_reason": "",
+            "num_examples": 30200,
+            "train_loss": 0.24243,
+            "eval_loss": 0.1840628375291315,
+            "val_mae": 2.878,
+            "bytes_sent": 275100,
+            "bytes_received": 275100,
+            "parameter_delta_l2_norm": 7.3717,
+            "payload_sha256": "4e765a95348f463134d668ce9a0e3649414bc8b9686756e2c5608034683fd833"
+          },
+          {
+            "client_id": "BB-HERITAGE-02",
+            "bank_name": "Heritage Regional Blood Bank",
+            "participated": true,
+            "failure_reason": "",
+            "num_examples": 30200,
+            "train_loss": 0.10933,
+            "eval_loss": 0.06908690535073352,
+            "val_mae": 1.76,
+            "bytes_sent": 275100,
+            "bytes_received": 275100,
+            "parameter_delta_l2_norm": 6.7548,
+            "payload_sha256": "e3b7a16b4389e59493628384e3152286c8bde846bbc58cd0ed519d8faa56ba0f"
+          },
+          {
+            "client_id": "BB-APEX-03",
+            "bank_name": "Apex Regional Transfusion Center",
+            "participated": true,
+            "failure_reason": "",
+            "num_examples": 30200,
+            "train_loss": 0.09422,
+            "eval_loss": 0.057802344801334234,
+            "val_mae": 1.62,
+            "bytes_sent": 275100,
+            "bytes_received": 275100,
+            "parameter_delta_l2_norm": 6.694,
+            "payload_sha256": "025ea283ccf6992b078711547d7f2d744a8808d7f639e6ca55df3f1999159e23"
+          }
+        ]
+      },
+      {
+        "round": 2,
+        "participating_clients": [
+          "BB-METRO-01",
+          "BB-HERITAGE-02",
+          "BB-APEX-03"
+        ],
+        "dropped_clients": [],
+        "train_loss": 0.0913,
+        "client_train_losses": {
+          "BB-METRO-01": 0.15368,
+          "BB-HERITAGE-02": 0.06533,
+          "BB-APEX-03": 0.05488
+        },
+        "fed_val_loss": 0.0921,
+        "fed_val_mae": 1.873,
+        "fed_val_rmse": 4.393,
+        "fed_val_wape": 50.0267,
+        "global_test_loss": 0.08247,
+        "global_test_mae": 1.798,
+        "global_test_rmse": 3.792,
+        "global_test_wape": 49.67,
+        "global_test_mape": 57.1,
+        "global_test_r2": 0.7442,
+        "parameter_delta_l2_norm": 3.4579,
+        "fedavg_max_abs_diff": 3e-08,
+        "global_weights_sha256": "268fe619686f6a91dba6adb618403fba3dc65038eda5eeea95772d28bb1a5201",
+        "round_bytes": 1650600,
+        "cumulative_bytes": 3301200,
+        "duration_seconds": 17.35,
+        "client_records": [
+          {
+            "client_id": "BB-METRO-01",
+            "bank_name": "Metro Central Blood Bank",
+            "participated": true,
+            "failure_reason": "",
+            "num_examples": 30200,
+            "train_loss": 0.15368,
+            "eval_loss": 0.167225309744732,
+            "val_mae": 2.629,
+            "bytes_sent": 275100,
+            "bytes_received": 275100,
+            "parameter_delta_l2_norm": 4.0249,
+            "payload_sha256": "627d87eaaa1ab47291bf1ee2516ef136d31ab41fbecbed35acedceb2cf2475af"
+          },
+          {
+            "client_id": "BB-HERITAGE-02",
+            "bank_name": "Heritage Regional Blood Bank",
+            "participated": true,
+            "failure_reason": "",
+            "num_examples": 30200,
+            "train_loss": 0.06533,
+            "eval_loss": 0.05992297805033815,
+            "val_mae": 1.562,
+            "bytes_sent": 275100,
+            "bytes_received": 275100,
+            "parameter_delta_l2_norm": 4.2666,
+            "payload_sha256": "642ed4694e53d02f1dd563a64362c3fb0238167ad1f0a72160575f3ecaf82c5b"
+          },
+          {
+            "client_id": "BB-APEX-03",
+            "bank_name": "Apex Regional Transfusion Center",
+            "participated": true,
+            "failure_reason": "",
+            "num_examples": 30200,
+            "train_loss": 0.05488,
+            "eval_loss": 0.0491632654864946,
+            "val_mae": 1.427,
+            "bytes_sent": 275100,
+            "bytes_received": 275100,
+            "parameter_delta_l2_norm": 3.3836,
+            "payload_sha256": "86c26ebbe4e4f4ffa5397a9f48675fcbfc59082836a623d145296b003ab1cca7"
+          }
+        ]
+      },
+      {
+        "round": 3,
+        "participating_clients": [
+          "BB-METRO-01",
+          "BB-HERITAGE-02",
+          "BB-APEX-03"
+        ],
+        "dropped_clients": [],
+        "train_loss": 0.07228,
+        "client_train_losses": {
+          "BB-METRO-01": 0.12359,
+          "BB-HERITAGE-02": 0.05106,
+          "BB-APEX-03": 0.04219
+        },
+        "fed_val_loss": 0.0686,
+        "fed_val_mae": 1.629,
+        "fed_val_rmse": 3.879,
+        "fed_val_wape": 43.82,
+        "global_test_loss": 0.05976,
+        "global_test_mae": 1.559,
+        "global_test_rmse": 3.266,
+        "global_test_wape": 43.09,
+        "global_test_mape": 45.22,
+        "global_test_r2": 0.8102,
+        "parameter_delta_l2_norm": 4.0923,
+        "fedavg_max_abs_diff": 3e-08,
+        "global_weights_sha256": "2633701621d8ac0785a45b57c3d51228dd38a99a6053f85f8938632bf7118c26",
+        "round_bytes": 1650600,
+        "cumulative_bytes": 4951800,
+        "duration_seconds": 16.62,
+        "client_records": [
+          {
+            "client_id": "BB-METRO-01",
+            "bank_name": "Metro Central Blood Bank",
+            "participated": true,
+            "failure_reason": "",
+            "num_examples": 30200,
+            "train_loss": 0.12359,
+            "eval_loss": 0.1286039172241894,
+            "val_mae": 2.238,
+            "bytes_sent": 275100,
+            "bytes_received": 275100,
+            "parameter_delta_l2_norm": 4.9184,
+            "payload_sha256": "1e19de9ddba60233fba0cd68f8f6ca8155b34625ae61a0bbd57f2cb2de6c6288"
+          },
+          {
+            "client_id": "BB-HERITAGE-02",
+            "bank_name": "Heritage Regional Blood Bank",
+            "participated": true,
+            "failure_reason": "",
+            "num_examples": 30200,
+            "train_loss": 0.05106,
+            "eval_loss": 0.039794594451434843,
+            "val_mae": 1.347,
+            "bytes_sent": 275100,
+            "bytes_received": 275100,
+            "parameter_delta_l2_norm": 4.2542,
+            "payload_sha256": "7e7583320f6fe8f1b3c06500ac5112b8b6143b8ffa8d0e45beff289fc633fbc7"
+          },
+          {
+            "client_id": "BB-APEX-03",
+            "bank_name": "Apex Regional Transfusion Center",
+            "participated": true,
+            "failure_reason": "",
+            "num_examples": 30200,
+            "train_loss": 0.04219,
+            "eval_loss": 0.03739546933290987,
+            "val_mae": 1.303,
+            "bytes_sent": 275100,
+            "bytes_received": 275100,
+            "parameter_delta_l2_norm": 4.1749,
+            "payload_sha256": "19ef06c581acc96fb767433acfcc4799f58e4a7dbf92174addf58f7909fc0f6c"
+          }
+        ]
+      },
+      {
+        "round": 4,
+        "participating_clients": [
+          "BB-METRO-01",
+          "BB-HERITAGE-02",
+          "BB-APEX-03"
+        ],
+        "dropped_clients": [],
+        "train_loss": 0.05787,
+        "client_train_losses": {
+          "BB-METRO-01": 0.09654,
+          "BB-HERITAGE-02": 0.04181,
+          "BB-APEX-03": 0.03527
+        },
+        "fed_val_loss": 0.06272,
+        "fed_val_mae": 1.571,
+        "fed_val_rmse": 3.682,
+        "fed_val_wape": 42.4867,
+        "global_test_loss": 0.05516,
+        "global_test_mae": 1.519,
+        "global_test_rmse": 3.113,
+        "global_test_wape": 41.97,
+        "global_test_mape": 42.92,
+        "global_test_r2": 0.8275,
+        "parameter_delta_l2_norm": 2.1179,
+        "fedavg_max_abs_diff": 3e-08,
+        "global_weights_sha256": "fdcfcc3e25c8afba609bc8fc304cb2969ec79da5ed620e1bea86fc7952c292b1",
+        "round_bytes": 1650600,
+        "cumulative_bytes": 6602400,
+        "duration_seconds": 17.56,
+        "client_records": [
+          {
+            "client_id": "BB-METRO-01",
+            "bank_name": "Metro Central Blood Bank",
+            "participated": true,
+            "failure_reason": "",
+            "num_examples": 30200,
+            "train_loss": 0.09654,
+            "eval_loss": 0.11597041724902442,
+            "val_mae": 2.119,
+            "bytes_sent": 275100,
+            "bytes_received": 275100,
+            "parameter_delta_l2_norm": 3.3284,
+            "payload_sha256": "349202d03795fd1c98c5e421aefd8df74cb171c1cc7dd4180d3847df26dcdef6"
+          },
+          {
+            "client_id": "BB-HERITAGE-02",
+            "bank_name": "Heritage Regional Blood Bank",
+            "participated": true,
+            "failure_reason": "",
+            "num_examples": 30200,
+            "train_loss": 0.04181,
+            "eval_loss": 0.03636420312313697,
+            "val_mae": 1.309,
+            "bytes_sent": 275100,
+            "bytes_received": 275100,
+            "parameter_delta_l2_norm": 2.3695,
+            "payload_sha256": "5e8ae13f9d5273f6b9cd832fb45d0ad8c1532929525100b77e25e5f6fb0bf5d0"
+          },
+          {
+            "client_id": "BB-APEX-03",
+            "bank_name": "Apex Regional Transfusion Center",
+            "participated": true,
+            "failure_reason": "",
+            "num_examples": 30200,
+            "train_loss": 0.03527,
+            "eval_loss": 0.035828075994952364,
+            "val_mae": 1.285,
+            "bytes_sent": 275100,
+            "bytes_received": 275100,
+            "parameter_delta_l2_norm": 2.194,
+            "payload_sha256": "f80c9b4d48909f38346b6c83a4104c7665b4fba6d940d5d45ddca9b50d9070c2"
+          }
+        ]
+      }
+    ]
+  },
+  "federated_dropout_round2": {
+    "experiment_name": "phase3_fedavg_lstm_dropout_r2",
+    "model_type": "lstm",
+    "num_rounds": 4,
+    "local_epochs": 1,
+    "learning_rate": 0.001,
+    "random_seed": 42,
+    "dropout_enabled": true,
+    "dropout_schedule": {
+      "2": [
+        "BB-APEX-03"
+      ]
+    },
+    "total_clients_configured": 3,
+    "initial_weights_sha256": "c17dc4f96e8176a38a0873a5172187404f591c17270e5604bf2c4f027c0adf01",
+    "final_weights_sha256": "6e33bf271efce734878fde3711eb474ea8257ca3516dc2db45fc4165100a00eb",
+    "weights_changed_from_init": true,
+    "total_communication_bytes": 6052200,
+    "total_communication_mb": 5.77,
+    "raw_dataset_bytes": 112309021,
+    "raw_dataset_mb": 107.11,
+    "total_duration_seconds": 66.19,
+    "final_global_test_metrics": {
+      "mae": 1.518,
+      "rmse": 3.097,
+      "mape_percent": 42.62,
+      "mape_valid_count": 22949,
+      "wape_percent": 41.94,
+      "r2_score": 0.8293,
+      "horizon_days": 7,
+      "sample_count": 5400,
+      "per_step_metrics": {
+        "day_1": {
+          "mae": 1.49,
+          "rmse": 2.953,
+          "wape": 41.34,
+          "mape_percent": 41.97,
+          "mape_valid_count": 3296,
+          "r2_score": 0.8393
+        },
+        "day_2": {
+          "mae": 1.491,
+          "rmse": 2.96,
+          "wape": 42.07,
+          "mape_percent": 42.91,
+          "mape_valid_count": 3261,
+          "r2_score": 0.8366
+        },
+        "day_3": {
+          "mae": 1.521,
+          "rmse": 3.017,
+          "wape": 42.81,
+          "mape_percent": 44.4,
+          "mape_valid_count": 3259,
+          "r2_score": 0.8307
+        },
+        "day_4": {
+          "mae": 1.502,
+          "rmse": 2.987,
+          "wape": 41.6,
+          "mape_percent": 40.78,
+          "mape_valid_count": 3272,
+          "r2_score": 0.8384
+        },
+        "day_5": {
+          "mae": 1.585,
+          "rmse": 3.307,
+          "wape": 42.97,
+          "mape_percent": 43.88,
+          "mape_valid_count": 3295,
+          "r2_score": 0.815
+        },
+        "day_6": {
+          "mae": 1.498,
+          "rmse": 3.162,
+          "wape": 40.67,
+          "mape_percent": 40.82,
+          "mape_valid_count": 3293,
+          "r2_score": 0.8304
+        },
+        "day_7": {
+          "mae": 1.538,
+          "rmse": 3.271,
+          "wape": 42.13,
+          "mape_percent": 43.57,
+          "mape_valid_count": 3273,
+          "r2_score": 0.8166
+        }
+      }
+    },
+    "checkpoint_path": "C:\\Users\\venka\\Desktop\\smartbloodbank\\federated\\checkpoints\\phase3_fedavg_lstm_dropout.pt",
+    "checkpoint_sha256": "640eb5e844bd434d6dd984400c68c282ba9ad7b1cda949e16506be1f92fa5aa3",
+    "privacy_note": "Weight-only payload structure audited (float32 numpy tensors, zero raw clinical records, SHA-256 digest logged). Formal Differential Privacy (DP-SGD), Secure Aggregation (SecAgg), and gRPC mTLS are NOT implemented in this run.",
+    "execution_mode": "FLOWER_IN_PROCESS_ORCHESTRATION",
+    "history": [
+      {
+        "round": 1,
+        "participating_clients": [
+          "BB-METRO-01",
+          "BB-HERITAGE-02",
+          "BB-APEX-03"
+        ],
+        "dropped_clients": [],
+        "train_loss": 0.14866,
+        "client_train_losses": {
+          "BB-METRO-01": 0.24243,
+          "BB-HERITAGE-02": 0.10933,
+          "BB-APEX-03": 0.09422
+        },
+        "fed_val_loss": 0.10365,
+        "fed_val_mae": 2.086,
+        "fed_val_rmse": 4.682,
+        "fed_val_wape": 56.0067,
+        "global_test_loss": 0.0948,
+        "global_test_mae": 2.038,
+        "global_test_rmse": 4.1,
+        "global_test_wape": 56.31,
+        "global_test_mape": 60.08,
+        "global_test_r2": 0.7008,
+        "parameter_delta_l2_norm": 6.0514,
+        "fedavg_max_abs_diff": 3e-08,
+        "global_weights_sha256": "05792ff2ba7e5ee7f1caeabff8dd3fa9c9738c0c4918240c81e7b2dbfdc05e66",
+        "round_bytes": 1650600,
+        "cumulative_bytes": 1650600,
+        "duration_seconds": 18.34,
+        "client_records": [
+          {
+            "client_id": "BB-METRO-01",
+            "bank_name": "Metro Central Blood Bank",
+            "participated": true,
+            "failure_reason": "",
+            "num_examples": 30200,
+            "train_loss": 0.24243,
+            "eval_loss": 0.1840628375291315,
+            "val_mae": 2.878,
+            "bytes_sent": 275100,
+            "bytes_received": 275100,
+            "parameter_delta_l2_norm": 7.3717,
+            "payload_sha256": "4e765a95348f463134d668ce9a0e3649414bc8b9686756e2c5608034683fd833"
+          },
+          {
+            "client_id": "BB-HERITAGE-02",
+            "bank_name": "Heritage Regional Blood Bank",
+            "participated": true,
+            "failure_reason": "",
+            "num_examples": 30200,
+            "train_loss": 0.10933,
+            "eval_loss": 0.06908690535073352,
+            "val_mae": 1.76,
+            "bytes_sent": 275100,
+            "bytes_received": 275100,
+            "parameter_delta_l2_norm": 6.7548,
+            "payload_sha256": "e3b7a16b4389e59493628384e3152286c8bde846bbc58cd0ed519d8faa56ba0f"
+          },
+          {
+            "client_id": "BB-APEX-03",
+            "bank_name": "Apex Regional Transfusion Center",
+            "participated": true,
+            "failure_reason": "",
+            "num_examples": 30200,
+            "train_loss": 0.09422,
+            "eval_loss": 0.057802344801334234,
+            "val_mae": 1.62,
+            "bytes_sent": 275100,
+            "bytes_received": 275100,
+            "parameter_delta_l2_norm": 6.694,
+            "payload_sha256": "025ea283ccf6992b078711547d7f2d744a8808d7f639e6ca55df3f1999159e23"
+          }
+        ]
+      },
+      {
+        "round": 2,
+        "participating_clients": [
+          "BB-METRO-01",
+          "BB-HERITAGE-02"
+        ],
+        "dropped_clients": [
+          "BB-APEX-03"
+        ],
+        "train_loss": 0.10951,
+        "client_train_losses": {
+          "BB-METRO-01": 0.15368,
+          "BB-HERITAGE-02": 0.06533
+        },
+        "fed_val_loss": 0.10654,
+        "fed_val_mae": 2.032,
+        "fed_val_rmse": 4.763,
+        "fed_val_wape": 48.34,
+        "global_test_loss": 0.07845,
+        "global_test_mae": 1.769,
+        "global_test_rmse": 3.66,
+        "global_test_wape": 48.87,
+        "global_test_mape": 56.31,
+        "global_test_r2": 0.7616,
+        "parameter_delta_l2_norm": 3.7899,
+        "fedavg_max_abs_diff": 0.0,
+        "global_weights_sha256": "8d147f274fc2da1f74a6f8b2d906f4fb9558e3ed9c15c8c1f2e7d5f65216115c",
+        "round_bytes": 1100400,
+        "cumulative_bytes": 2751000,
+        "duration_seconds": 11.69,
+        "client_records": [
+          {
+            "client_id": "BB-METRO-01",
+            "bank_name": "Metro Central Blood Bank",
+            "participated": true,
+            "failure_reason": "",
+            "num_examples": 30200,
+            "train_loss": 0.15368,
+            "eval_loss": 0.1539265777812236,
+            "val_mae": 2.513,
+            "bytes_sent": 275100,
+            "bytes_received": 275100,
+            "parameter_delta_l2_norm": 4.0249,
+            "payload_sha256": "627d87eaaa1ab47291bf1ee2516ef136d31ab41fbecbed35acedceb2cf2475af"
+          },
+          {
+            "client_id": "BB-HERITAGE-02",
+            "bank_name": "Heritage Regional Blood Bank",
+            "participated": true,
+            "failure_reason": "",
+            "num_examples": 30200,
+            "train_loss": 0.06533,
+            "eval_loss": 0.05915356961548583,
+            "val_mae": 1.551,
+            "bytes_sent": 275100,
+            "bytes_received": 275100,
+            "parameter_delta_l2_norm": 4.2666,
+            "payload_sha256": "642ed4694e53d02f1dd563a64362c3fb0238167ad1f0a72160575f3ecaf82c5b"
+          },
+          {
+            "client_id": "BB-APEX-03",
+            "bank_name": "Apex Regional Transfusion Center",
+            "participated": false,
+            "failure_reason": "Simulated network dropout in round 2",
+            "num_examples": 0,
+            "train_loss": null,
+            "eval_loss": null,
+            "val_mae": null,
+            "bytes_sent": 0,
+            "bytes_received": 0,
+            "parameter_delta_l2_norm": 0.0,
+            "payload_sha256": ""
+          }
+        ]
+      },
+      {
+        "round": 3,
+        "participating_clients": [
+          "BB-METRO-01",
+          "BB-HERITAGE-02",
+          "BB-APEX-03"
+        ],
+        "dropped_clients": [],
+        "train_loss": 0.07179,
+        "client_train_losses": {
+          "BB-METRO-01": 0.12315,
+          "BB-HERITAGE-02": 0.04977,
+          "BB-APEX-03": 0.04246
+        },
+        "fed_val_loss": 0.06609,
+        "fed_val_mae": 1.607,
+        "fed_val_rmse": 3.746,
+        "fed_val_wape": 43.3867,
+        "global_test_loss": 0.05759,
+        "global_test_mae": 1.542,
+        "global_test_rmse": 3.154,
+        "global_test_wape": 42.61,
+        "global_test_mape": 45.62,
+        "global_test_r2": 0.823,
+        "parameter_delta_l2_norm": 3.9244,
+        "fedavg_max_abs_diff": 3e-08,
+        "global_weights_sha256": "6f99b9da51f6a43bc6371de9e48b8ac98f31caded287436e59790da0ae47faa4",
+        "round_bytes": 1650600,
+        "cumulative_bytes": 4401600,
+        "duration_seconds": 19.02,
+        "client_records": [
+          {
+            "client_id": "BB-METRO-01",
+            "bank_name": "Metro Central Blood Bank",
+            "participated": true,
+            "failure_reason": "",
+            "num_examples": 30200,
+            "train_loss": 0.12315,
+            "eval_loss": 0.12110338338181122,
+            "val_mae": 2.178,
+            "bytes_sent": 275100,
+            "bytes_received": 275100,
+            "parameter_delta_l2_norm": 4.6782,
+            "payload_sha256": "56cbb9e7bfc2f467917809fd3768231c8eb30972ed8647f1ff9a16b2efdcf652"
+          },
+          {
+            "client_id": "BB-HERITAGE-02",
+            "bank_name": "Heritage Regional Blood Bank",
+            "participated": true,
+            "failure_reason": "",
+            "num_examples": 30200,
+            "train_loss": 0.04977,
+            "eval_loss": 0.03949833209745777,
+            "val_mae": 1.341,
+            "bytes_sent": 275100,
+            "bytes_received": 275100,
+            "parameter_delta_l2_norm": 4.1935,
+            "payload_sha256": "9df7ae02e0a49297f502218d1be08eaec1be0fddb7e71ef9e8a43c4692bbc817"
+          },
+          {
+            "client_id": "BB-APEX-03",
+            "bank_name": "Apex Regional Transfusion Center",
+            "participated": true,
+            "failure_reason": "",
+            "num_examples": 30200,
+            "train_loss": 0.04246,
+            "eval_loss": 0.037659992769551585,
+            "val_mae": 1.302,
+            "bytes_sent": 275100,
+            "bytes_received": 275100,
+            "parameter_delta_l2_norm": 3.9886,
+            "payload_sha256": "e5d8651342b98de31ec98c9878e2464d3e008ab9e3f4368ff4b49e5368dfcd2c"
+          }
+        ]
+      },
+      {
+        "round": 4,
+        "participating_clients": [
+          "BB-METRO-01",
+          "BB-HERITAGE-02",
+          "BB-APEX-03"
+        ],
+        "dropped_clients": [],
+        "train_loss": 0.05773,
+        "client_train_losses": {
+          "BB-METRO-01": 0.0963,
+          "BB-HERITAGE-02": 0.04148,
+          "BB-APEX-03": 0.03542
+        },
+        "fed_val_loss": 0.06235,
+        "fed_val_mae": 1.574,
+        "fed_val_rmse": 3.67,
+        "fed_val_wape": 42.6333,
+        "global_test_loss": 0.05475,
+        "global_test_mae": 1.518,
+        "global_test_rmse": 3.097,
+        "global_test_wape": 41.94,
+        "global_test_mape": 42.62,
+        "global_test_r2": 0.8293,
+        "parameter_delta_l2_norm": 2.0981,
+        "fedavg_max_abs_diff": 3e-08,
+        "global_weights_sha256": "6e33bf271efce734878fde3711eb474ea8257ca3516dc2db45fc4165100a00eb",
+        "round_bytes": 1650600,
+        "cumulative_bytes": 6052200,
+        "duration_seconds": 17.14,
+        "client_records": [
+          {
+            "client_id": "BB-METRO-01",
+            "bank_name": "Metro Central Blood Bank",
+            "participated": true,
+            "failure_reason": "",
+            "num_examples": 30200,
+            "train_loss": 0.0963,
+            "eval_loss": 0.11431502217395056,
+            "val_mae": 2.108,
+            "bytes_sent": 275100,
+            "bytes_received": 275100,
+            "parameter_delta_l2_norm": 3.373,
+            "payload_sha256": "8bc1e346a46a8439af3aefcda1d942fc9dbca31ea3b31f73aed6ccb17a8136c7"
+          },
+          {
+            "client_id": "BB-HERITAGE-02",
+            "bank_name": "Heritage Regional Blood Bank",
+            "participated": true,
+            "failure_reason": "",
+            "num_examples": 30200,
+            "train_loss": 0.04148,
+            "eval_loss": 0.03669932958725681,
+            "val_mae": 1.32,
+            "bytes_sent": 275100,
+            "bytes_received": 275100,
+            "parameter_delta_l2_norm": 2.2891,
+            "payload_sha256": "65fa8365a216c04202d5810931bfd990ff9fa392bfb073864e5b5d37c37fb2a5"
+          },
+          {
+            "client_id": "BB-APEX-03",
+            "bank_name": "Apex Regional Transfusion Center",
+            "participated": true,
+            "failure_reason": "",
+            "num_examples": 30200,
+            "train_loss": 0.03542,
+            "eval_loss": 0.03603266216257316,
+            "val_mae": 1.293,
+            "bytes_sent": 275100,
+            "bytes_received": 275100,
+            "parameter_delta_l2_norm": 2.2109,
+            "payload_sha256": "8b90bf5408df945f71f5a7a5d12d5996f50393cd14128b0d973f206551c4fa3b"
+          }
+        ]
+      }
+    ]
+  }
+}

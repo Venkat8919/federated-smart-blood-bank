@@ -134,25 +134,24 @@ class PasswordChangeView(APIView):
 
 class PasswordResetRequestView(APIView):
     """
-    Initiates password reset workflow by generating a cryptographic reset token.
+    Initiates password reset workflow out-of-band via email.
+    Never discloses reset tokens or account existence in HTTP responses.
     """
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):
         serializer = PasswordResetRequestSerializer(data=request.data)
         if serializer.is_valid():
-            try:
-                uidb64, token, user = UserService.request_password_reset(
-                    email=serializer.validated_data["email"]
-                )
-                # In development/test mode, return uidb64 and token for testing verification
-                return Response({
-                    "message": "Password reset token generated. Use the token to reset your password.",
-                    "uidb64": uidb64,
-                    "token": token
-                }, status=status.HTTP_200_OK)
-            except ValidationError as e:
-                return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+            UserService.request_password_reset(email=serializer.validated_data["email"])
+            return Response(
+                {
+                    "message": (
+                        "If an active account is associated with that email address, "
+                        "password reset instructions have been sent."
+                    )
+                },
+                status=status.HTTP_200_OK,
+            )
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
@@ -257,6 +256,32 @@ class UserViewSet(viewsets.ModelViewSet):
             except PermissionDenied as e:
                 return Response({"error": str(e)}, status=status.HTTP_403_FORBIDDEN)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=True, methods=["post"], url_path="set-active", permission_classes=[CanManageUser])
+    def set_active(self, request, pk=None):
+        """Activates or deactivates a user account, revoking refresh tokens on deactivation."""
+        target_user = self.get_object()
+        if "is_active" not in request.data:
+            return Response({"error": "is_active boolean is required."}, status=status.HTTP_400_BAD_REQUEST)
+        raw_active = request.data.get("is_active")
+        if isinstance(raw_active, str):
+            is_active = raw_active.lower() in ("true", "1", "yes")
+        else:
+            is_active = bool(raw_active)
+        reason = (request.data.get("reason") or "").strip()
+        try:
+            updated_user = UserService.set_user_active(
+                user=target_user,
+                is_active=is_active,
+                acted_by=request.user,
+                reason=reason,
+            )
+            return Response({
+                "message": f"Account {'activated' if updated_user.is_active else 'deactivated'} successfully.",
+                "user": self.get_serializer(updated_user).data,
+            })
+        except PermissionDenied as e:
+            return Response({"error": str(e)}, status=status.HTTP_403_FORBIDDEN)
 
 
 class UserRoleAuditViewSet(viewsets.ReadOnlyModelViewSet):

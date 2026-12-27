@@ -67,6 +67,8 @@ export const ExperimentManagementPanel = ({ isSystemAdmin, checkpointOptions = [
     secagg_threshold: 2,
     round_timeout: 120,
     resume_from_checkpoint: "",
+    proximal_mu: 0,
+    rare_group_weight: 1.0,
   });
 
   const [logModal, setLogModal] = useState({ open: false, expId: null, expName: "", target: "server", lines: [], loading: false });
@@ -138,6 +140,10 @@ export const ExperimentManagementPanel = ({ isSystemAdmin, checkpointOptions = [
         min_clients: Number(form.min_clients),
         secagg_threshold: Number(form.secagg_threshold),
         round_timeout: Number(form.round_timeout),
+        extra_params: {
+          proximal_mu: Number(form.proximal_mu || 0),
+          rare_group_weight: Number(form.rare_group_weight || 1.0),
+        },
       });
       setShowCreate(false);
       setSelectedLiveId(created.id);
@@ -531,6 +537,14 @@ export const ExperimentManagementPanel = ({ isSystemAdmin, checkpointOptions = [
             <div>
               <label className="block font-bold text-slate-700 mb-1">SecAgg Quorum (t)</label>
               <input type="number" min={2} max={3} value={form.secagg_threshold} onChange={(e) => setForm({ ...form, secagg_threshold: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-300" />
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">FedProx μ (0 = FedAvg)</label>
+              <input type="number" step="0.005" min={0} max={1} value={form.proximal_mu} onChange={(e) => setForm({ ...form, proximal_mu: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-300" />
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Rare Rh− Loss Weight</label>
+              <input type="number" step="0.5" min={1} max={10} value={form.rare_group_weight} onChange={(e) => setForm({ ...form, rare_group_weight: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-300" />
             </div>
           </div>
           <div>

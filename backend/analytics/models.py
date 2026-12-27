@@ -488,3 +488,90 @@ class FederatedClientProcess(TimeStampedUUIDModel):
 
     def __str__(self):
         return f"{self.experiment.name} / {self.bank_id} [{self.status}]"
+
+
+class PersonalizedModelRecord(TimeStampedUUIDModel):
+    """
+    Phase 9: Persisted bank-specific personalized model adapted locally from a
+    verified global federated checkpoint (FedAvg or FedProx).
+    """
+    bank_id = models.CharField(max_length=64, db_index=True)
+    model_type = models.CharField(max_length=16, default="lstm")
+    global_model_version = models.ForeignKey(
+        MLModelVersion,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="personalized_children",
+    )
+    global_checkpoint_sha256 = models.CharField(max_length=64, blank=True, default="")
+    personalized_checkpoint_path = models.CharField(max_length=255, blank=True, default="")
+    personalized_checkpoint_sha256 = models.CharField(max_length=64, blank=True, default="")
+    local_epochs = models.PositiveIntegerField(default=2)
+    learning_rate = models.FloatField(default=3e-4)
+    rare_group_weight = models.FloatField(default=2.0)
+    proximal_mu = models.FloatField(default=0.01)
+    global_eval = models.JSONField(default=dict, blank=True)
+    personalized_eval = models.JSONField(default=dict, blank=True)
+    mae_improvement = models.FloatField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="personalized_fl_models",
+    )
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Personalized {self.model_type.upper()} / {self.bank_id} (ΔMAE={self.mae_improvement})"
+
+
+class FederatedBankIdentity(TimeStampedUUIDModel):
+    """
+    Phase 10: Public-key identity and participation authorization record for a
+    federated blood-bank node. NEVER stores private keys.
+    """
+    CREDENTIAL_STATUS_CHOICES = [
+        ("PENDING", "Pending Approval"),
+        ("ACTIVE", "Active"),
+        ("EXPIRED", "Expired"),
+        ("SUSPENDED", "Suspended"),
+        ("REVOKED", "Revoked"),
+    ]
+
+    federated_bank_id = models.CharField(max_length=64, unique=True, db_index=True)
+    bank_name = models.CharField(max_length=160)
+    institution_info = models.TextField(blank=True, default="")
+    blood_bank = models.ForeignKey(
+        "hospitals.BloodBank",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="federated_identities",
+    )
+    client_identity_cn = models.CharField(max_length=120, blank=True, default="")
+    key_algorithm = models.CharField(max_length=32, default="Ed25519")
+    public_key_pem = models.TextField()
+    key_fingerprint = models.CharField(max_length=64, db_index=True)
+    credential_status = models.CharField(
+        max_length=20, choices=CREDENTIAL_STATUS_CHOICES, default="PENDING"
+    )
+    is_approved = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=False)
+    is_revoked = models.BooleanField(default=False)
+    revoked_reason = models.CharField(max_length=255, blank=True, default="")
+    allowed_experiments = models.JSONField(default=list, blank=True)
+    registered_at = models.DateTimeField(null=True, blank=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    last_rotated_at = models.DateTimeField(null=True, blank=True)
+    last_connected_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["federated_bank_id"]
+
+    def __str__(self):
+        return f"{self.federated_bank_id} [{self.credential_status}]"

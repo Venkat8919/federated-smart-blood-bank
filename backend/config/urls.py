@@ -35,6 +35,17 @@ from blood_transfers.views import (
     ShortageReportViewSet, BloodBankLocationViewSet
 )
 from notifications.views import SystemAlertViewSet, UserNotificationViewSet
+from analytics.fl_network_views import (
+    FederatedBankActionView,
+    FederatedBankIdentityListView,
+    FederatedBankRegisterView,
+)
+from analytics.fl_advanced_views import (
+    FederatedHeterogeneityView,
+    FederatedPartitionGenerateView,
+    PersonalizedModelsView,
+    PersonalizedModelTrainView,
+)
 from analytics.fl_views import (
     FederatedExperimentCompareView,
     FederatedExperimentConfigViewSet,
@@ -174,6 +185,13 @@ urlpatterns = [
     path("api/v1/analytics/fl-configs/<uuid:pk>/live/", FederatedExperimentLiveView.as_view(), name="analytics-fl-live"),
     path("api/v1/analytics/fl-configs/<uuid:pk>/logs/", FederatedExperimentLogsView.as_view(), name="analytics-fl-logs"),
     path("api/v1/analytics/fl-configs-compare/", FederatedExperimentCompareView.as_view(), name="analytics-fl-compare"),
+    path("api/v1/analytics/fl-heterogeneity/", FederatedHeterogeneityView.as_view(), name="analytics-fl-heterogeneity"),
+    path("api/v1/analytics/fl-heterogeneity/partition/", FederatedPartitionGenerateView.as_view(), name="analytics-fl-partition"),
+    path("api/v1/analytics/fl-personalized/", PersonalizedModelsView.as_view(), name="analytics-fl-personalized"),
+    path("api/v1/analytics/fl-personalized/train/", PersonalizedModelTrainView.as_view(), name="analytics-fl-personalized-train"),
+    path("api/v1/analytics/fl-network/banks/", FederatedBankIdentityListView.as_view(), name="analytics-fl-network-banks"),
+    path("api/v1/analytics/fl-network/banks/register/", FederatedBankRegisterView.as_view(), name="analytics-fl-network-register"),
+    path("api/v1/analytics/fl-network/banks/<uuid:pk>/action/", FederatedBankActionView.as_view(), name="analytics-fl-network-action"),
 
     # Automated Inventory Monitoring & Alert Endpoints
     path("api/v1/analytics/inventory-monitor/run/", InventoryMonitorRunView.as_view(), name="inventory-monitor-run"),

@@ -75,6 +75,9 @@ class BloodBankFlowerClient(NumPyClient):
         seed: Optional[int] = None,
         max_batches: Optional[int] = None,
         secure_agg: bool = False,
+        proximal_mu: float = 0.0,
+        rare_group_weight: float = 1.0,
+        identity_key_path: Optional[str] = None,
     ):
         self.client_id = client_id
         self.bank_name = bank_name
@@ -87,6 +90,12 @@ class BloodBankFlowerClient(NumPyClient):
         self.seed = seed
         self.max_batches = max_batches
         self.secure_agg = bool(secure_agg)
+        self.proximal_mu = max(0.0, float(proximal_mu))
+        self.rare_group_weight = max(1.0, float(rare_group_weight))
+        self._identity_private_key = None
+        if identity_key_path:
+            from federated.security.identity import load_private_key
+            self._identity_private_key = load_private_key(identity_key_path)
         self._secagg_session: Optional[SecAggClientSession] = None
 
         if seed is not None:
@@ -210,25 +219,44 @@ class BloodBankFlowerClient(NumPyClient):
 
         epochs = int(config.get("local_epochs", self.local_epochs))
         lr = float(config.get("lr", self.lr))
+        proximal_mu = max(0.0, float(config.get("proximal_mu", self.proximal_mu)))
+        rare_weight = max(1.0, float(config.get("rare_group_weight", self.rare_group_weight)))
         max_batches = config.get("max_batches", self.max_batches)
         max_batches = int(max_batches) if max_batches is not None else None
 
         if len(self.train_loader.dataset) == 0:
             raise ValueError(f"Client '{self.client_id}' has an empty training dataset.")
 
+        global_ref_params = [p.detach().clone() for p in self.model.parameters()] if proximal_mu > 0.0 else None
         optimizer = AdamW(self.model.parameters(), lr=lr, weight_decay=self.weight_decay)
-        criterion = nn.SmoothL1Loss(beta=1.0)
+        criterion_elem = nn.SmoothL1Loss(beta=1.0, reduction="none")
 
-        loader = self.train_loader
-        if base_seed is not None:
-            gen = torch.Generator()
-            gen.manual_seed(int(base_seed) + server_round + len(self.client_id))
-            loader = DataLoader(
-                self.train_loader.dataset,
-                batch_size=self.batch_size,
-                shuffle=True,
-                generator=gen,
+        if rare_weight > 1.0:
+            from torch.utils.data import TensorDataset
+            X_tr, y_sc, _y_r = self.data_loader._build_windows_for_file("train.csv")
+            w_arr = self.data_loader.get_train_weights(rare_group_weight=rare_weight)
+            ds = TensorDataset(
+                torch.from_numpy(X_tr.astype(np.float32)),
+                torch.from_numpy(y_sc.astype(np.float32)),
+                torch.from_numpy(w_arr.astype(np.float32)),
             )
+            gen = torch.Generator()
+            if base_seed is not None:
+                gen.manual_seed(int(base_seed) + server_round + len(self.client_id))
+            loader = DataLoader(ds, batch_size=self.batch_size, shuffle=True, generator=gen if base_seed is not None else None)
+            use_weights = True
+        else:
+            use_weights = False
+            loader = self.train_loader
+            if base_seed is not None:
+                gen = torch.Generator()
+                gen.manual_seed(int(base_seed) + server_round + len(self.client_id))
+                loader = DataLoader(
+                    self.train_loader.dataset,
+                    batch_size=self.batch_size,
+                    shuffle=True,
+                    generator=gen,
+                )
 
         self.model.train()
         total_loss = 0.0
@@ -237,15 +265,28 @@ class BloodBankFlowerClient(NumPyClient):
 
         for _epoch in range(epochs):
             epoch_loss = 0.0
-            for batch_idx, (X_batch, y_scaled_batch, _) in enumerate(loader):
+            for batch_idx, batch in enumerate(loader):
                 if max_batches is not None and batch_idx >= max_batches:
                     break
+                if use_weights:
+                    X_batch, y_scaled_batch, w_batch = batch
+                    w_batch = w_batch.to(self.device)
+                else:
+                    X_batch, y_scaled_batch, _ = batch
+                    w_batch = None
                 X_batch = X_batch.to(self.device)
                 y_scaled_batch = y_scaled_batch.to(self.device)
 
                 optimizer.zero_grad()
                 preds = self.model(X_batch)
-                loss = criterion(preds, y_scaled_batch)
+                per_sample = criterion_elem(preds, y_scaled_batch).mean(dim=1)
+                loss = (per_sample * w_batch).mean() if w_batch is not None else per_sample.mean()
+                if global_ref_params is not None and proximal_mu > 0.0:
+                    prox_term = sum(
+                        ((p - gp) ** 2).sum()
+                        for p, gp in zip(self.model.parameters(), global_ref_params)
+                    )
+                    loss = loss + 0.5 * proximal_mu * prox_term
                 loss.backward()
                 nn.utils.clip_grad_norm_(self.model.parameters(), max_norm=1.0)
                 optimizer.step()
@@ -278,6 +319,7 @@ class BloodBankFlowerClient(NumPyClient):
                 client_id=self.client_id,
                 round_id=round_id,
                 threshold=threshold,
+                identity_private_key=self._identity_private_key,
             )
             ad = self._secagg_session.advertise()
             print(f"[Client {self.client_id} | Round {round_id:02d} | SecAgg] advertise: ephemeral X25519 pubkeys sent")
@@ -499,6 +541,9 @@ def create_client(
     seed: Optional[int] = None,
     max_batches: Optional[int] = None,
     secure_agg: bool = False,
+    proximal_mu: float = 0.0,
+    rare_group_weight: float = 1.0,
+    identity_key_path: Optional[str] = None,
 ) -> BloodBankFlowerClient:
     """
     Factory helper to instantiate a client with default banking profile.
@@ -520,4 +565,7 @@ def create_client(
         seed=seed,
         max_batches=max_batches,
         secure_agg=secure_agg,
+        proximal_mu=proximal_mu,
+        rare_group_weight=rare_group_weight,
+        identity_key_path=identity_key_path,
     )

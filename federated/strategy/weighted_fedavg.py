@@ -70,12 +70,16 @@ class WeightedFedAvg(FedAvg):
         seed: Optional[int] = None,
         secure_agg: bool = False,
         secagg_threshold: Optional[int] = None,
+        proximal_mu: float = 0.0,
+        rare_group_weight: float = 1.0,
     ):
         def _default_fit_config(server_round: int) -> Dict[str, Scalar]:
             cfg: Dict[str, Scalar] = {
                 "server_round": int(server_round),
                 "local_epochs": int(local_epochs),
                 "lr": float(client_lr),
+                "proximal_mu": float(proximal_mu),
+                "rare_group_weight": float(rare_group_weight),
             }
             if seed is not None:
                 cfg["seed"] = int(seed)
@@ -136,9 +140,14 @@ class WeightedFedAvg(FedAvg):
         self._initial_quorum_seen = False
         self.secure_agg = bool(secure_agg)
         self.secagg_threshold = int(secagg_threshold) if secagg_threshold is not None else max(2, int(min_fit_clients))
+        self.proximal_mu = max(0.0, float(proximal_mu))
+        self.rare_group_weight = max(1.0, float(rare_group_weight))
+        self.strategy_name = "FEDPROX" if self.proximal_mu > 0.0 else "WEIGHTED_FEDAVG"
         self.secagg_successful_rounds = 0
         self.secagg_failed_rounds = 0
+        self.instability_warnings: List[str] = []
         self.history["secagg_rounds"] = []
+        self.history["instability_warnings"] = self.instability_warnings
 
     def record_secagg_round(
         self,

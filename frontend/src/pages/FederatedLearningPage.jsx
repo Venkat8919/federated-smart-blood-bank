@@ -20,6 +20,8 @@ import {
 } from "../api/ai";
 import { useAuth } from "../context/AuthContext";
 import { ExperimentManagementPanel } from "../components/federated/ExperimentManagementPanel";
+import { AdvancedFLPanel } from "../components/federated/AdvancedFLPanel";
+import { BankNetworkPanel } from "../components/federated/BankNetworkPanel";
 import { LoadingSpinner } from "../components/common/LoadingSpinner";
 import { ErrorAlert } from "../components/common/ErrorAlert";
 import { EmptyState } from "../components/common/EmptyState";
@@ -250,6 +252,12 @@ export const FederatedLearningPage = () => {
           })}
         onRunUpdated={fetchData}
       />
+
+      {/* Phase 9: Non-IID Data Heterogeneity, Personalized Models & Rare-Group Confidence */}
+      <AdvancedFLPanel isSystemAdmin={isSystemAdmin} />
+
+      {/* Phase 10: Federated Bank Network & Ed25519 Identity Management */}
+      <BankNetworkPanel isSystemAdmin={isSystemAdmin} />
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">

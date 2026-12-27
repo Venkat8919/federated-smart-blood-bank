@@ -118,6 +118,55 @@ export const activateFederatedModel = async (target, modelType = 'lstm') => {
   );
 };
 
+export const getFlHeterogeneity = async (params = {}) => {
+  return apiRequest(
+    () => apiClient.get('/analytics/fl-heterogeneity/', { params }),
+    'Failed to load client data heterogeneity metrics.'
+  );
+};
+
+export const generateFlPartition = async (payload) => {
+  return apiRequest(
+    () => apiClient.post('/analytics/fl-heterogeneity/partition/', payload),
+    'Failed to generate partitioned datasets.'
+  );
+};
+
+export const listPersonalizedModels = async () => {
+  return apiRequest(
+    () => apiClient.get('/analytics/fl-personalized/'),
+    'Failed to load personalized federated models.'
+  );
+};
+
+export const trainPersonalizedModel = async (payload) => {
+  return apiRequest(
+    () => apiClient.post('/analytics/fl-personalized/train/', payload),
+    'Failed to fine-tune personalized bank model.'
+  );
+};
+
+export const listFederatedBanks = async () => {
+  return apiRequest(
+    () => apiClient.get('/analytics/fl-network/banks/'),
+    'Failed to load federated bank identities.'
+  );
+};
+
+export const registerFederatedBank = async (payload) => {
+  return apiRequest(
+    () => apiClient.post('/analytics/fl-network/banks/register/', payload),
+    'Failed to register federated bank identity.'
+  );
+};
+
+export const runFederatedBankAction = async (id, payload) => {
+  return apiRequest(
+    () => apiClient.post(`/analytics/fl-network/banks/${id}/action/`, payload),
+    'Failed to update federated bank identity.'
+  );
+};
+
 export const getShapExplanation = async (params = {}) => {
   return apiRequest(
     () => apiClient.get('/analytics/explainability/individual/', { params }),

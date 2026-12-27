@@ -29,10 +29,21 @@ def run_client(
     data_dir: str = None,
     max_batches: int = None,
     secure_agg: bool = False,
+    proximal_mu: float = 0.0,
+    rare_group_weight: float = 1.0,
+    identity_key_path: str = None,
 ):
+    from federated.security.identity import is_loopback_address
+    if not is_loopback_address(server_address) and not root_cert_path:
+        raise RuntimeError(
+            f"Refusing plaintext gRPC connection to non-loopback server '{server_address}'. "
+            "Supply --tls-ca / FL_TLS_CA_CERT for remote multi-bank connections."
+        )
     print(
         f"Starting Flower Client '{client_id}' (pid={os.getpid()}, model={model_type}, "
-        f"local_epochs={local_epochs}, lr={lr}, seed={seed}, secure_agg={secure_agg}) connecting to {server_address}..."
+        f"local_epochs={local_epochs}, lr={lr}, seed={seed}, secure_agg={secure_agg}, "
+        f"proximal_mu={proximal_mu}, rare_weight={rare_group_weight}, "
+        f"identity_auth={bool(identity_key_path)}) connecting to {server_address}..."
     )
     client = create_client(
         client_id=client_id,
@@ -44,6 +55,9 @@ def run_client(
         seed=seed,
         max_batches=max_batches,
         secure_agg=secure_agg,
+        proximal_mu=proximal_mu,
+        rare_group_weight=rare_group_weight,
+        identity_key_path=identity_key_path,
     )
 
     root_certificates = None
@@ -74,6 +88,9 @@ if __name__ == "__main__":
     parser.add_argument("--data-dir", type=str, default=None, help="Override isolated client data base dir")
     parser.add_argument("--max-batches", type=int, default=None, help="Optional cap on batches per epoch/eval")
     parser.add_argument("--secure-agg", action="store_true", help="Enable Bonawitz (2017) Secure Aggregation (X25519 + AES-256-GCM + Shamir)")
+    parser.add_argument("--proximal-mu", type=float, default=0.0, help="FedProx proximal regularization coefficient (0 = standard FedAvg)")
+    parser.add_argument("--rare-group-weight", type=float, default=1.0, help="Loss weight boost for rare Rh-negative groups (A-, B-, AB-, O-)")
+    parser.add_argument("--identity-key", type=str, default=os.getenv("FL_IDENTITY_PRIVATE_KEY"), help="Path to bank Ed25519 private key PEM")
     parser.add_argument("--tls-ca", type=str, default=os.getenv("FL_TLS_CA_CERT"), help="Path to root CA cert PEM for TLS")
     args = parser.parse_args()
 
@@ -89,4 +106,7 @@ if __name__ == "__main__":
         data_dir=args.data_dir,
         max_batches=args.max_batches,
         secure_agg=args.secure_agg,
+        proximal_mu=args.proximal_mu,
+        rare_group_weight=args.rare_group_weight,
+        identity_key_path=args.identity_key,
     )

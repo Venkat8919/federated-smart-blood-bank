@@ -235,10 +235,17 @@ class SecAggClientSession:
     except via protocol-mandated selective disclosure in Phase 4 (`unmask`).
     """
 
-    def __init__(self, client_id: str, round_id: int, threshold: int):
+    def __init__(
+        self,
+        client_id: str,
+        round_id: int,
+        threshold: int,
+        identity_private_key: Any = None,
+    ):
         self.client_id = str(client_id)
         self.round_id = int(round_id)
         self.threshold = int(threshold)
+        self._identity_private_key = identity_private_key
         self._sk_c = X25519PrivateKey.generate()
         self._sk_s = X25519PrivateKey.generate()
         self._b_u = secrets.token_bytes(_SECRET_LEN)
@@ -248,13 +255,21 @@ class SecAggClientSession:
         self._u2_ids: List[str] = []
 
     def advertise(self) -> Dict[str, str]:
-        """Phase 1: return fresh ephemeral public keys only."""
-        return {
+        """Phase 1: return fresh ephemeral public keys (signed with Ed25519 identity key if configured)."""
+        pk_c_b64 = _b64e(_pub_bytes(self._sk_c))
+        pk_s_b64 = _b64e(_pub_bytes(self._sk_s))
+        ad = {
             "client_id": self.client_id,
             "secagg_round_id": str(self.round_id),
-            "pk_c": _b64e(_pub_bytes(self._sk_c)),
-            "pk_s": _b64e(_pub_bytes(self._sk_s)),
+            "pk_c": pk_c_b64,
+            "pk_s": pk_s_b64,
         }
+        if self._identity_private_key is not None:
+            from federated.security.identity import sign_secagg_advertisement
+            ad["id_sig"] = sign_secagg_advertisement(
+                self._identity_private_key, self.client_id, self.round_id, pk_c_b64, pk_s_b64
+            )
+        return ad
 
     def share(self, directory: Dict[str, Dict[str, str]]) -> Dict[str, str]:
         """
@@ -413,10 +428,12 @@ class SecAggServerRound:
         round_id: int,
         threshold: int,
         reference_shapes: Optional[List[Tuple[int, ...]]] = None,
+        identity_pubkeys: Optional[Dict[str, str]] = None,
     ):
         self.round_id = int(round_id)
         self.threshold = int(threshold)
         self.reference_shapes = reference_shapes
+        self.identity_pubkeys = identity_pubkeys
         self.u1_directory: Dict[str, Dict[str, str]] = {}
         self.u2_ids: List[str] = []
         self.inboxes: Dict[str, Dict[str, Dict[str, str]]] = {}
@@ -451,6 +468,18 @@ class SecAggServerRound:
                     f"{cid_str}: secagg_round_id mismatch (got {ad_round}, expected {self.round_id})"
                 )
                 continue
+            if self.identity_pubkeys is not None:
+                from federated.security.identity import verify_secagg_advertisement
+                pub_pem = self.identity_pubkeys.get(cid_str)
+                sig_b64 = info.get("id_sig")
+                if not pub_pem:
+                    round_rejections.append(f"{cid_str}: unauthorized or revoked bank identity")
+                    continue
+                if not sig_b64 or not verify_secagg_advertisement(
+                    pub_pem, cid_str, self.round_id, str(info.get("pk_c", "")), str(info.get("pk_s", "")), str(sig_b64)
+                ):
+                    round_rejections.append(f"{cid_str}: invalid Ed25519 identity signature on advertisement")
+                    continue
             try:
                 _load_pub(_b64d(info["pk_c"]))
                 _load_pub(_b64d(info["pk_s"]))

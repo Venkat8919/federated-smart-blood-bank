@@ -556,9 +556,17 @@ class SecureAggFlowerServer(FlowerServer):
     raw model weights.
     """
 
-    def __init__(self, *, client_manager, strategy: WeightedFedAvg, secagg_threshold: int):
+    def __init__(
+        self,
+        *,
+        client_manager,
+        strategy: WeightedFedAvg,
+        secagg_threshold: int,
+        identity_pubkeys: Optional[Dict[str, str]] = None,
+    ):
         super().__init__(client_manager=client_manager, strategy=strategy)
         self.secagg_threshold = int(secagg_threshold)
+        self.identity_pubkeys = identity_pubkeys
         self.empty_params = ndarrays_to_parameters([])
 
     def _base_config(self, server_round: int, phase: str) -> Dict[str, Any]:
@@ -589,6 +597,7 @@ class SecureAggFlowerServer(FlowerServer):
             round_id=server_round,
             threshold=self.secagg_threshold,
             reference_shapes=strategy._reference_shapes,
+            identity_pubkeys=self.identity_pubkeys,
         )
 
         # Keep track of active Flower proxy per logical client_id
@@ -758,6 +767,9 @@ def start_flower_grpc_server(
     experiment_name: Optional[str] = None,
     resume_from: Optional[str] = None,
     persist_db: bool = False,
+    proximal_mu: float = 0.0,
+    rare_group_weight: float = 1.0,
+    identity_registry_path: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Starts standard Flower gRPC server for multi-process / multi-machine deployment.
@@ -835,6 +847,8 @@ def start_flower_grpc_server(
         seed=seed,
         secure_agg=secure_agg,
         secagg_threshold=effective_threshold,
+        proximal_mu=proximal_mu,
+        rare_group_weight=rare_group_weight,
     )
 
     certificates = None
@@ -857,6 +871,16 @@ def start_flower_grpc_server(
         )
 
     started_at = time.time()
+    identity_pubkeys = None
+    if identity_registry_path:
+        from federated.security.identity import load_authorized_identity_pubkeys
+        identity_pubkeys = load_authorized_identity_pubkeys(
+            identity_registry_path, experiment_name=exp_name
+        )
+        print(
+            f"  [Identity Auth ENABLED] Authorized active banks: {sorted(identity_pubkeys.keys())}"
+        )
+
     fl_server = None
     if secure_agg:
         print(
@@ -867,6 +891,7 @@ def start_flower_grpc_server(
             client_manager=SimpleClientManager(),
             strategy=strategy,
             secagg_threshold=effective_threshold,
+            identity_pubkeys=identity_pubkeys,
         )
     fl.server.start_server(
         server_address=server_address,
@@ -1038,6 +1063,9 @@ if __name__ == "__main__":
     parser.add_argument("--experiment-name", type=str, default=None, help="Explicit experiment identifier")
     parser.add_argument("--resume-from", type=str, default=None, help="Resume global model from a verified .pt checkpoint")
     parser.add_argument("--persist-db", action="store_true", help="Persist experiment, round, and client history into PostgreSQL")
+    parser.add_argument("--proximal-mu", type=float, default=0.0, help="FedProx proximal coefficient (0 = standard WeightedFedAvg)")
+    parser.add_argument("--rare-group-weight", type=float, default=1.0, help="Rare Rh-negative blood-group loss boost (A-, B-, AB-, O-)")
+    parser.add_argument("--identity-registry", type=str, default=os.getenv("FL_IDENTITY_REGISTRY"), help="Path to public Ed25519 authorized identity registry JSON")
     args = parser.parse_args()
 
     start_flower_grpc_server(
@@ -1061,4 +1089,7 @@ if __name__ == "__main__":
         experiment_name=args.experiment_name,
         resume_from=args.resume_from,
         persist_db=args.persist_db,
+        proximal_mu=args.proximal_mu,
+        rare_group_weight=args.rare_group_weight,
+        identity_registry_path=args.identity_registry,
     )

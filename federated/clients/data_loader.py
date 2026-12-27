@@ -98,6 +98,35 @@ class IsolatedClientDataLoader:
         dataset = BloodDemandDataset(X_seq, y_scaled, y_raw)
         return DataLoader(dataset, batch_size=self.batch_size, shuffle=shuffle)
 
+    def get_train_weights(self, rare_group_weight: float = 1.0) -> np.ndarray:
+        """
+        Returns per-window sample weights boosting rare Rh-negative blood groups
+        (A-, B-, AB-, O-) aligned with `_build_windows_for_file('train.csv')`.
+        """
+        filepath = os.path.join(self.client_dir, "train.csv")
+        df = pd.read_csv(filepath)
+        df["date"] = pd.to_datetime(df["date"])
+        rare_cols = {f"blood_group_{g}" for g in ("A-", "B-", "AB-", "O-")}
+        group_cols = [c for c in df.columns if c.startswith("blood_group_")]
+        comp_cols = [c for c in df.columns if c.startswith("blood_component_")]
+        series_keys = group_cols + comp_cols
+
+        all_weights = []
+        boost = max(1.0, float(rare_group_weight))
+        for key, series_df in df.groupby(series_keys, sort=False):
+            key_tuple = key if isinstance(key, tuple) else (key,)
+            is_rare = any(
+                (col in rare_cols and val == 1)
+                for col, val in zip(series_keys, key_tuple)
+            )
+            T = len(series_df)
+            n_win = max(0, T - self.seq_len - self.horizon + 1)
+            if n_win > 0:
+                all_weights.append(np.full(n_win, boost if is_rare else 1.0, dtype=np.float32))
+        if not all_weights:
+            return np.array([], dtype=np.float32)
+        return np.concatenate(all_weights, axis=0)
+
     def get_val_loader(self) -> DataLoader:
         X_seq, y_scaled, y_raw = self._build_windows_for_file("val.csv")
         dataset = BloodDemandDataset(X_seq, y_scaled, y_raw)

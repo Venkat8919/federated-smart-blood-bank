@@ -297,6 +297,9 @@ class FlowerProcessOrchestrator:
             exp = FederatedExperimentConfig.objects.get(pk=exp_id)
             extra = exp.extra_params or {}
             max_batches = extra.get("max_batches")
+            proximal_mu = float(extra.get("proximal_mu", 0.0) or 0.0)
+            rare_group_weight = float(extra.get("rare_group_weight", 1.0) or 1.0)
+            data_dir = extra.get("data_dir")
 
             srv_cmd = [
                 py_exe, "-u", str(SERVER_SCRIPT),
@@ -312,6 +315,10 @@ class FlowerProcessOrchestrator:
                 "--output-dir", exp.output_dir,
                 "--experiment-name", f"{exp.name}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}",
             ]
+            if proximal_mu > 0.0:
+                srv_cmd.extend(["--proximal-mu", str(proximal_mu)])
+            if rare_group_weight > 1.0:
+                srv_cmd.extend(["--rare-group-weight", str(rare_group_weight)])
             if use_secagg:
                 srv_cmd.extend(["--secure-agg", "--secagg-threshold", str(threshold)])
             if resume_from:
@@ -355,6 +362,12 @@ class FlowerProcessOrchestrator:
                 ]
                 if max_batches is not None:
                     c_cmd.extend(["--max-batches", str(int(max_batches))])
+                if proximal_mu > 0.0:
+                    c_cmd.extend(["--proximal-mu", str(proximal_mu)])
+                if rare_group_weight > 1.0:
+                    c_cmd.extend(["--rare-group-weight", str(rare_group_weight)])
+                if data_dir:
+                    c_cmd.extend(["--data-dir", str(data_dir)])
                 if use_secagg:
                     c_cmd.append("--secure-agg")
                 cf = open(c_rec.log_path, "w", encoding="utf-8", buffering=1)

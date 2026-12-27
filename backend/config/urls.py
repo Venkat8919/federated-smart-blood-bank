@@ -35,6 +35,16 @@ from blood_transfers.views import (
     ShortageReportViewSet, BloodBankLocationViewSet
 )
 from notifications.views import SystemAlertViewSet, UserNotificationViewSet
+from analytics.fl_views import (
+    FederatedExperimentCompareView,
+    FederatedExperimentConfigViewSet,
+    FederatedExperimentLiveView,
+    FederatedExperimentLogsView,
+    FederatedExperimentResumeView,
+    FederatedExperimentStartView,
+    FederatedExperimentStopView,
+    FederatedModelActivateView,
+)
 from analytics.views import (
     InventoryAuditSummaryViewSet, TransferMetricViewSet, AnalyticsOverviewView,
     GlobalExplainabilityView, IndividualExplainabilityView, ExplainabilityPlotView,
@@ -81,6 +91,7 @@ router.register(r"analytics/model-versions", MLModelVersionViewSet, basename="an
 router.register(r"analytics/evaluations", ForecastEvaluationMetricViewSet, basename="analytics-evaluations")
 router.register(r"analytics/forecasts", DemandForecastRecordViewSet, basename="analytics-forecasts")
 router.register(r"analytics/fl-experiments", FederatedExperimentRunViewSet, basename="analytics-fl-experiments")
+router.register(r"analytics/fl-configs", FederatedExperimentConfigViewSet, basename="analytics-fl-configs")
 router.register(r"analytics/shap-logs", SHAPExplanationLogViewSet, basename="analytics-shap-logs")
 router.register(r"analytics/dss-recommendations", DSSRecommendationRecordViewSet, basename="analytics-dss-recommendations")
 
@@ -155,7 +166,14 @@ urlpatterns = [
     path("api/v1/analytics/federated-learning/", FederatedLearningStatusView.as_view(), name="analytics-federated-learning"),
     path("api/v1/analytics/fl-models/lifecycle/", FederatedModelLifecycleView.as_view(), name="analytics-fl-lifecycle"),
     path("api/v1/analytics/fl-models/rollback/", FederatedModelRollbackView.as_view(), name="analytics-fl-rollback"),
+    path("api/v1/analytics/fl-models/activate/", FederatedModelActivateView.as_view(), name="analytics-fl-activate"),
     path("api/v1/analytics/fl-evaluation/", FederatedEvaluationView.as_view(), name="analytics-fl-evaluation"),
+    path("api/v1/analytics/fl-configs/<uuid:pk>/start/", FederatedExperimentStartView.as_view(), name="analytics-fl-start"),
+    path("api/v1/analytics/fl-configs/<uuid:pk>/stop/", FederatedExperimentStopView.as_view(), name="analytics-fl-stop"),
+    path("api/v1/analytics/fl-configs/<uuid:pk>/resume/", FederatedExperimentResumeView.as_view(), name="analytics-fl-resume"),
+    path("api/v1/analytics/fl-configs/<uuid:pk>/live/", FederatedExperimentLiveView.as_view(), name="analytics-fl-live"),
+    path("api/v1/analytics/fl-configs/<uuid:pk>/logs/", FederatedExperimentLogsView.as_view(), name="analytics-fl-logs"),
+    path("api/v1/analytics/fl-configs-compare/", FederatedExperimentCompareView.as_view(), name="analytics-fl-compare"),
 
     # Automated Inventory Monitoring & Alert Endpoints
     path("api/v1/analytics/inventory-monitor/run/", InventoryMonitorRunView.as_view(), name="inventory-monitor-run"),

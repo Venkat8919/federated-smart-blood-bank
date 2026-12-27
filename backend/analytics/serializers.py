@@ -7,6 +7,8 @@ from analytics.models import (
     DemandForecastRecord,
     DSSRecommendationRecord,
     FederatedClientParticipation,
+    FederatedClientProcess,
+    FederatedExperimentConfig,
     FederatedExperimentRun,
     FederatedRoundRecord,
     ForecastEvaluationMetric,
@@ -93,3 +95,24 @@ class DSSRecommendationRecordSerializer(serializers.ModelSerializer):
     class Meta:
         model = DSSRecommendationRecord
         fields = "__all__"
+
+
+class FederatedClientProcessSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = FederatedClientProcess
+        fields = "__all__"
+
+
+class FederatedExperimentConfigSerializer(serializers.ModelSerializer):
+    client_processes = FederatedClientProcessSerializer(many=True, read_only=True)
+    created_by_username = serializers.CharField(source="created_by.username", read_only=True)
+    experiment_run_name = serializers.CharField(source="experiment_run.experiment_name", read_only=True)
+
+    class Meta:
+        model = FederatedExperimentConfig
+        fields = "__all__"
+        read_only_fields = (
+            "status", "current_round", "server_pid", "started_at", "completed_at",
+            "last_error", "log_dir", "output_dir", "history_json_path",
+            "server_log_path", "live_metrics", "experiment_run", "created_by",
+        )

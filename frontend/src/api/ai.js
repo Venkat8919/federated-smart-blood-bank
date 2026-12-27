@@ -47,6 +47,77 @@ export const getFederatedEvaluation = async (params = {}) => {
   );
 };
 
+export const listFlConfigs = async () => {
+  return apiRequest(
+    () => apiClient.get('/analytics/fl-configs/'),
+    'Failed to load federated experiment configurations.'
+  );
+};
+
+export const createFlConfig = async (payload) => {
+  return apiRequest(
+    () => apiClient.post('/analytics/fl-configs/', payload),
+    'Failed to create federated experiment.'
+  );
+};
+
+export const deleteFlConfig = async (id) => {
+  return apiRequest(
+    () => apiClient.delete(`/analytics/fl-configs/${id}/`),
+    'Failed to delete federated experiment.'
+  );
+};
+
+export const startFlExperiment = async (id, payload = {}) => {
+  return apiRequest(
+    () => apiClient.post(`/analytics/fl-configs/${id}/start/`, payload),
+    'Failed to start federated experiment.'
+  );
+};
+
+export const stopFlExperiment = async (id) => {
+  return apiRequest(
+    () => apiClient.post(`/analytics/fl-configs/${id}/stop/`),
+    'Failed to stop federated experiment.'
+  );
+};
+
+export const resumeFlExperiment = async (id, payload = {}) => {
+  return apiRequest(
+    () => apiClient.post(`/analytics/fl-configs/${id}/resume/`, payload),
+    'Failed to resume federated experiment.'
+  );
+};
+
+export const getFlExperimentLive = async (id) => {
+  return apiRequest(
+    () => apiClient.get(`/analytics/fl-configs/${id}/live/`),
+    'Failed to fetch live federated experiment status.'
+  );
+};
+
+export const getFlExperimentLogs = async (id, target = 'server', tail = 200) => {
+  return apiRequest(
+    () => apiClient.get(`/analytics/fl-configs/${id}/logs/`, { params: { target, tail } }),
+    `Failed to load ${target} logs.`
+  );
+};
+
+export const compareFlExperiments = async (ids = []) => {
+  const params = ids.length ? { ids: ids.join(',') } : {};
+  return apiRequest(
+    () => apiClient.get('/analytics/fl-configs-compare/', { params }),
+    'Failed to compare federated experiments.'
+  );
+};
+
+export const activateFederatedModel = async (target, modelType = 'lstm') => {
+  return apiRequest(
+    () => apiClient.post('/analytics/fl-models/activate/', { target, model_type: modelType }),
+    'Failed to activate federated model checkpoint.'
+  );
+};
+
 export const getShapExplanation = async (params = {}) => {
   return apiRequest(
     () => apiClient.get('/analytics/explainability/individual/', { params }),

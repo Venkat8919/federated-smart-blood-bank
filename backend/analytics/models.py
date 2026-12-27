@@ -365,3 +365,126 @@ class DSSRecommendationRecord(TimeStampedUUIDModel):
 
     class Meta:
         ordering = ["-created_at", "-composite_tfi_score"]
+
+
+# ==============================================================================
+# Phase 8: Federated Learning Experiment Management & Process Orchestration
+# ==============================================================================
+
+class FederatedExperimentConfig(TimeStampedUUIDModel):
+    """
+    Stores administrator-configured Flower federated learning experiments and live
+    background process execution state (server PID, round progress, logs, outcome).
+    """
+    AGGREGATION_CHOICES = [
+        ("WEIGHTED_FEDAVG", "Weighted FedAvg"),
+        ("BONAWITZ_SECAGG", "Weighted FedAvg + Bonawitz Secure Aggregation"),
+    ]
+    MODEL_CHOICES = [
+        ("lstm", "DemandLSTM (Unidirectional 2-Layer)"),
+        ("gru", "DemandGRU (2-Layer)"),
+    ]
+    EXECUTION_STATUS_CHOICES = [
+        ("DRAFT", "Draft"),
+        ("STARTING", "Starting"),
+        ("RUNNING", "Running"),
+        ("STOPPING", "Stopping"),
+        ("STOPPED", "Stopped"),
+        ("COMPLETED", "Completed"),
+        ("FAILED", "Failed"),
+        ("INTERRUPTED", "Interrupted"),
+    ]
+
+    name = models.CharField(max_length=140, unique=True)
+    description = models.TextField(blank=True, default="")
+    model_type = models.CharField(max_length=16, choices=MODEL_CHOICES, default="lstm")
+    num_rounds = models.PositiveIntegerField(default=2)
+    local_epochs = models.PositiveIntegerField(default=1)
+    learning_rate = models.FloatField(default=1e-3)
+    random_seed = models.IntegerField(default=42)
+    selected_banks = models.JSONField(default=list)
+    min_clients = models.PositiveIntegerField(default=2)
+    aggregation_mode = models.CharField(
+        max_length=32, choices=AGGREGATION_CHOICES, default="BONAWITZ_SECAGG"
+    )
+    secagg_threshold = models.PositiveIntegerField(default=2)
+    server_host = models.CharField(max_length=64, default="127.0.0.1")
+    server_port = models.PositiveIntegerField(null=True, blank=True)
+    round_timeout = models.FloatField(default=120.0)
+    resume_from_checkpoint = models.CharField(max_length=255, blank=True, default="")
+    extra_params = models.JSONField(default=dict, blank=True)
+
+    status = models.CharField(
+        max_length=20, choices=EXECUTION_STATUS_CHOICES, default="DRAFT", db_index=True
+    )
+    current_round = models.PositiveIntegerField(default=0)
+    server_pid = models.IntegerField(null=True, blank=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    last_error = models.TextField(blank=True, default="")
+    log_dir = models.CharField(max_length=255, blank=True, default="")
+    output_dir = models.CharField(max_length=255, blank=True, default="")
+    history_json_path = models.CharField(max_length=255, blank=True, default="")
+    server_log_path = models.CharField(max_length=255, blank=True, default="")
+    live_metrics = models.JSONField(default=dict, blank=True)
+
+    experiment_run = models.ForeignKey(
+        FederatedExperimentRun,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="managed_configs",
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_fl_experiments",
+    )
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.name} [{self.status}] ({self.model_type}, {self.aggregation_mode})"
+
+
+class FederatedClientProcess(TimeStampedUUIDModel):
+    """
+    Tracks an independent Flower client OS subprocess belonging to a managed experiment.
+    """
+    CLIENT_STATUS_CHOICES = [
+        ("PENDING", "Pending"),
+        ("STARTING", "Starting"),
+        ("CONNECTED", "Connected"),
+        ("TRAINING", "Training"),
+        ("COMPLETED", "Completed"),
+        ("DISCONNECTED", "Disconnected"),
+        ("FAILED", "Failed"),
+        ("STOPPED", "Stopped"),
+    ]
+
+    experiment = models.ForeignKey(
+        FederatedExperimentConfig,
+        on_delete=models.CASCADE,
+        related_name="client_processes",
+    )
+    bank_id = models.CharField(max_length=64, db_index=True)
+    bank_name = models.CharField(max_length=150, blank=True, default="")
+    pid = models.IntegerField(null=True, blank=True)
+    status = models.CharField(
+        max_length=20, choices=CLIENT_STATUS_CHOICES, default="PENDING"
+    )
+    exit_code = models.IntegerField(null=True, blank=True)
+    log_path = models.CharField(max_length=255, blank=True, default="")
+    last_message = models.CharField(max_length=255, blank=True, default="")
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["experiment", "bank_id"]
+        unique_together = ("experiment", "bank_id")
+
+    def __str__(self):
+        return f"{self.experiment.name} / {self.bank_id} [{self.status}]"

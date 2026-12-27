@@ -19,6 +19,7 @@ import {
   rollbackFederatedModel
 } from "../api/ai";
 import { useAuth } from "../context/AuthContext";
+import { ExperimentManagementPanel } from "../components/federated/ExperimentManagementPanel";
 import { LoadingSpinner } from "../components/common/LoadingSpinner";
 import { ErrorAlert } from "../components/common/ErrorAlert";
 import { EmptyState } from "../components/common/EmptyState";
@@ -236,6 +237,19 @@ export const FederatedLearningPage = () => {
           {actionNotice}
         </div>
       )}
+
+      {/* Phase 8: Experiment Management, Live Orchestration & Controls */}
+      <ExperimentManagementPanel
+        isSystemAdmin={isSystemAdmin}
+        checkpointOptions={(lifecycle?.registry_versions || [])
+          .filter((v) => v.version_path || v.path)
+          .slice(0, 10)
+          .map((v) => {
+            const p = String(v.version_path || v.path);
+            return { path: p, label: `${p.split(/[\\/]/).pop()} (r${v.round ?? "?"})` };
+          })}
+        onRunUpdated={fetchData}
+      />
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">

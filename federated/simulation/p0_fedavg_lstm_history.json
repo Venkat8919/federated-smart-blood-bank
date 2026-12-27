@@ -1,0 +1,234 @@
+{
+  "generated_at_utc": "2026-12-27T17:55:30.698268+00:00",
+  "version_tag": "v20261227_leakfree",
+  "dataset_label": "SYNTHETIC_BENCHMARK",
+  "num_rounds": 10,
+  "best_round": 6,
+  "local_epochs": 1,
+  "lr": 0.001,
+  "seed": 42,
+  "total_communication_bytes": 16506000,
+  "total_communication_mb": 15.7413,
+  "duration_sec": 637.42,
+  "checkpoint_relative_path": "federated/checkpoints/versions/global_fedavg_lstm_v20261227_leakfree_r10_6de77829.pt",
+  "checkpoint_sha256": "6de778291c6b4f399cb5fd65989080176e9560cdc4b74dd1a799dc4c14fa2b09",
+  "final_global_test_metrics": {
+    "test_loss": 0.04899,
+    "test_mae": 1.487,
+    "test_rmse": 2.936,
+    "test_wape": 41.1,
+    "test_r2": 0.8466
+  },
+  "history": [
+    {
+      "round": 1,
+      "train_loss": 0.12208,
+      "client_train_losses": {
+        "BB-METRO-01": 0.20212,
+        "BB-HERITAGE-02": 0.08881,
+        "BB-APEX-03": 0.07532
+      },
+      "fed_val_loss": 0.10217,
+      "fed_val_mae": 2.088,
+      "fed_val_rmse": 4.651,
+      "fed_val_wape": 56.0467,
+      "global_test_loss": 0.09283,
+      "global_test_mae": 2.023,
+      "global_test_rmse": 4.053,
+      "global_test_wape": 55.9,
+      "global_test_r2": 0.7077,
+      "global_delta_l2": 6.31577,
+      "round_bytes": 1650600,
+      "duration_sec": 65.16
+    },
+    {
+      "round": 2,
+      "train_loss": 0.0747,
+      "client_train_losses": {
+        "BB-METRO-01": 0.12694,
+        "BB-HERITAGE-02": 0.05284,
+        "BB-APEX-03": 0.04433
+      },
+      "fed_val_loss": 0.06732,
+      "fed_val_mae": 1.622,
+      "fed_val_rmse": 3.827,
+      "fed_val_wape": 43.68,
+      "global_test_loss": 0.05946,
+      "global_test_mae": 1.563,
+      "global_test_rmse": 3.269,
+      "global_test_wape": 43.19,
+      "global_test_r2": 0.8098,
+      "global_delta_l2": 5.2262,
+      "round_bytes": 1650600,
+      "duration_sec": 60.43
+    },
+    {
+      "round": 3,
+      "train_loss": 0.05511,
+      "client_train_losses": {
+        "BB-METRO-01": 0.09084,
+        "BB-HERITAGE-02": 0.04001,
+        "BB-APEX-03": 0.03447
+      },
+      "fed_val_loss": 0.06309,
+      "fed_val_mae": 1.579,
+      "fed_val_rmse": 3.733,
+      "fed_val_wape": 42.5933,
+      "global_test_loss": 0.05552,
+      "global_test_mae": 1.526,
+      "global_test_rmse": 3.164,
+      "global_test_wape": 42.18,
+      "global_test_r2": 0.8218,
+      "global_delta_l2": 2.84027,
+      "round_bytes": 1650600,
+      "duration_sec": 62.2
+    },
+    {
+      "round": 4,
+      "train_loss": 0.05077,
+      "client_train_losses": {
+        "BB-METRO-01": 0.08316,
+        "BB-HERITAGE-02": 0.03708,
+        "BB-APEX-03": 0.03206
+      },
+      "fed_val_loss": 0.05885,
+      "fed_val_mae": 1.568,
+      "fed_val_rmse": 3.58,
+      "fed_val_wape": 42.58,
+      "global_test_loss": 0.05148,
+      "global_test_mae": 1.512,
+      "global_test_rmse": 3.028,
+      "global_test_wape": 41.77,
+      "global_test_r2": 0.8369,
+      "global_delta_l2": 2.32388,
+      "round_bytes": 1650600,
+      "duration_sec": 64.75
+    },
+    {
+      "round": 5,
+      "train_loss": 0.04771,
+      "client_train_losses": {
+        "BB-METRO-01": 0.07791,
+        "BB-HERITAGE-02": 0.03463,
+        "BB-APEX-03": 0.03059
+      },
+      "fed_val_loss": 0.05778,
+      "fed_val_mae": 1.546,
+      "fed_val_rmse": 3.555,
+      "fed_val_wape": 41.9767,
+      "global_test_loss": 0.05063,
+      "global_test_mae": 1.495,
+      "global_test_rmse": 3.022,
+      "global_test_wape": 41.3,
+      "global_test_r2": 0.8375,
+      "global_delta_l2": 1.85188,
+      "round_bytes": 1650600,
+      "duration_sec": 63.72
+    },
+    {
+      "round": 6,
+      "train_loss": 0.04622,
+      "client_train_losses": {
+        "BB-METRO-01": 0.07525,
+        "BB-HERITAGE-02": 0.03348,
+        "BB-APEX-03": 0.02993
+      },
+      "fed_val_loss": 0.05525,
+      "fed_val_mae": 1.532,
+      "fed_val_rmse": 3.434,
+      "fed_val_wape": 41.8967,
+      "global_test_loss": 0.04899,
+      "global_test_mae": 1.487,
+      "global_test_rmse": 2.936,
+      "global_test_wape": 41.1,
+      "global_test_r2": 0.8466,
+      "global_delta_l2": 1.62995,
+      "round_bytes": 1650600,
+      "duration_sec": 57.22
+    },
+    {
+      "round": 7,
+      "train_loss": 0.04544,
+      "client_train_losses": {
+        "BB-METRO-01": 0.07367,
+        "BB-HERITAGE-02": 0.03303,
+        "BB-APEX-03": 0.02963
+      },
+      "fed_val_loss": 0.05708,
+      "fed_val_mae": 1.545,
+      "fed_val_rmse": 3.516,
+      "fed_val_wape": 42.07,
+      "global_test_loss": 0.05095,
+      "global_test_mae": 1.507,
+      "global_test_rmse": 3.025,
+      "global_test_wape": 41.63,
+      "global_test_r2": 0.8372,
+      "global_delta_l2": 1.52347,
+      "round_bytes": 1650600,
+      "duration_sec": 61.43
+    },
+    {
+      "round": 8,
+      "train_loss": 0.04482,
+      "client_train_losses": {
+        "BB-METRO-01": 0.07266,
+        "BB-HERITAGE-02": 0.03256,
+        "BB-APEX-03": 0.02925
+      },
+      "fed_val_loss": 0.05733,
+      "fed_val_mae": 1.597,
+      "fed_val_rmse": 3.477,
+      "fed_val_wape": 43.72,
+      "global_test_loss": 0.052,
+      "global_test_mae": 1.557,
+      "global_test_rmse": 3.045,
+      "global_test_wape": 43.04,
+      "global_test_r2": 0.835,
+      "global_delta_l2": 1.44604,
+      "round_bytes": 1650600,
+      "duration_sec": 65.24
+    },
+    {
+      "round": 9,
+      "train_loss": 0.04464,
+      "client_train_losses": {
+        "BB-METRO-01": 0.07207,
+        "BB-HERITAGE-02": 0.0328,
+        "BB-APEX-03": 0.02905
+      },
+      "fed_val_loss": 0.05753,
+      "fed_val_mae": 1.552,
+      "fed_val_rmse": 3.506,
+      "fed_val_wape": 42.1633,
+      "global_test_loss": 0.05209,
+      "global_test_mae": 1.519,
+      "global_test_rmse": 3.053,
+      "global_test_wape": 41.98,
+      "global_test_r2": 0.8341,
+      "global_delta_l2": 1.39619,
+      "round_bytes": 1650600,
+      "duration_sec": 71.91
+    },
+    {
+      "round": 10,
+      "train_loss": 0.04421,
+      "client_train_losses": {
+        "BB-METRO-01": 0.07182,
+        "BB-HERITAGE-02": 0.03208,
+        "BB-APEX-03": 0.02872
+      },
+      "fed_val_loss": 0.05872,
+      "fed_val_mae": 1.568,
+      "fed_val_rmse": 3.552,
+      "fed_val_wape": 42.69,
+      "global_test_loss": 0.05282,
+      "global_test_mae": 1.527,
+      "global_test_rmse": 3.082,
+      "global_test_wape": 42.18,
+      "global_test_r2": 0.8309,
+      "global_delta_l2": 1.35838,
+      "round_bytes": 1650600,
+      "duration_sec": 65.36
+    }
+  ]
+}

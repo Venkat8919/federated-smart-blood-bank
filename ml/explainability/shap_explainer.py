@@ -51,7 +51,21 @@ class BloodDemandShapExplainer:
         test_data_path: Optional[str] = None,
         scaler_path: Optional[str] = None,
     ):
-        self.model_path = model_path or str(PROJECT_ROOT / "ml" / "models" / "checkpoints" / "xgboost_model.pkl")
+        if model_path is None:
+            cfg_path = PROJECT_ROOT / "ml" / "models" / "checkpoints" / "model_config.json"
+            resolved = PROJECT_ROOT / "ml" / "models" / "checkpoints" / "xgboost_model.pkl"
+            if cfg_path.exists():
+                try:
+                    with open(cfg_path, "r", encoding="utf-8") as cf:
+                        cfg = json.load(cf)
+                    rel = cfg.get("models", {}).get("xgboost", {}).get("active_versioned_path")
+                    if rel and (PROJECT_ROOT / rel).exists():
+                        resolved = PROJECT_ROOT / rel
+                except (OSError, json.JSONDecodeError):
+                    pass
+            self.model_path = str(resolved)
+        else:
+            self.model_path = model_path
         self.metadata_path = metadata_path or str(PROJECT_ROOT / "ml" / "data" / "processed" / "metadata.json")
         self.test_data_path = test_data_path or str(PROJECT_ROOT / "ml" / "data" / "processed" / "test.csv")
         self.scaler_path = scaler_path or str(PROJECT_ROOT / "ml" / "data" / "processed" / "feature_scaler.pkl")
@@ -82,7 +96,7 @@ class BloodDemandShapExplainer:
             self.explainers[day_idx] = shap.TreeExplainer(estimator)
 
         self._background_df: Optional[pd.DataFrame] = None
-        self._global_importance_cache: Dict[int, Dict[str, Any]] = {}
+        self._global_importance_cache: Dict[tuple, Dict[str, Any]] = {}
 
     @classmethod
     def get_instance(cls):
@@ -110,15 +124,26 @@ class BloodDemandShapExplainer:
         return scaled.astype(np.float32)
 
     def get_global_feature_importance(self, horizon_day: int = 1, sample_size: int = 400) -> Dict[str, Any]:
-        day_idx = max(0, min(6, int(horizon_day) - 1))
-        if day_idx in self._global_importance_cache:
-            return self._global_importance_cache[day_idx]
+        if int(horizon_day) < 1 or int(horizon_day) > 7:
+            raise ValueError(f"horizon_day must be between 1 and 7 (got {horizon_day}).")
+        day_idx = int(horizon_day) - 1
+        effective_n = min(int(sample_size), len(self.background_df))
+        cache_key = (day_idx, effective_n)
+        if cache_key in self._global_importance_cache:
+            return self._global_importance_cache[cache_key]
 
         explainer = self.explainers[day_idx]
-        sample_df = self.background_df.sample(min(sample_size, len(self.background_df)), random_state=42)
-        X_sample = sample_df[self.feature_columns].values
+        estimator = self.multi_model.estimators_[day_idx]
+        sample_df = self.background_df.sample(effective_n, random_state=42)
+        X_sample = sample_df[self.feature_columns].values.astype(np.float32)
 
         shap_matrix = explainer.shap_values(X_sample)
+        base_expected = float(np.squeeze(explainer.expected_value))
+        preds = estimator.predict(X_sample)
+        sample_errors = np.abs(base_expected + np.sum(shap_matrix, axis=1, dtype=np.float64) - preds)
+        mean_eff_err = float(np.mean(sample_errors))
+        max_eff_err = float(np.max(sample_errors))
+
         mean_abs_shap = np.mean(np.abs(shap_matrix), axis=0)
         total_attribution = float(np.sum(mean_abs_shap)) or 1.0
         ranked_indices = np.argsort(mean_abs_shap)[::-1]
@@ -140,7 +165,6 @@ class BloodDemandShapExplainer:
                 "description": meta["description"],
             })
 
-        base_expected = float(np.squeeze(explainer.expected_value))
         result = {
             "explainer_type": "TREE_EXPLAINER",
             "model_type": "XGBOOST",
@@ -148,13 +172,17 @@ class BloodDemandShapExplainer:
             "horizon_day": day_idx + 1,
             "horizon_label": f"Day {day_idx + 1} Forecast",
             "base_expected_demand": round(base_expected, 2),
+            "base_expected_demand_raw": round(base_expected, 6),
             "total_features_evaluated": len(self.feature_columns),
             "sample_size_evaluated": len(sample_df),
+            "mean_efficiency_error": round(mean_eff_err, 8),
+            "max_efficiency_error": round(max_eff_err, 8),
+            "efficiency_axiom_verified": bool(max_eff_err < 1e-3),
             "dataset_label": "SYNTHETIC_BENCHMARK",
             "top_features": ranked_features[:15],
             "all_features": ranked_features,
         }
-        self._global_importance_cache[day_idx] = result
+        self._global_importance_cache[cache_key] = result
         return result
 
     def explain_instance(
@@ -172,6 +200,7 @@ class BloodDemandShapExplainer:
         explainer = self.explainers[day_idx]
         estimator = self.multi_model.estimators_[day_idx]
 
+        X_vector = np.asarray(X_vector, dtype=np.float32)
         if X_vector.ndim == 1:
             X_vector = X_vector.reshape(1, -1)
 
@@ -182,9 +211,11 @@ class BloodDemandShapExplainer:
         predicted_val = float(estimator.predict(X_vector)[0])
         predicted_clipped = max(0.0, predicted_val)
 
-        shap_sum = float(np.sum(shap_values_raw))
+        shap_sum = float(np.sum(shap_values_raw.astype(np.float64)))
+        expected_delta = predicted_val - base_val
         reconstructed = base_val + shap_sum
         efficiency_err = abs(reconstructed - predicted_val)
+        relative_err = efficiency_err / max(abs(expected_delta), 1e-6)
 
         contributions = []
         for idx, feat_name in enumerate(self.feature_columns):
@@ -267,11 +298,18 @@ class BloodDemandShapExplainer:
             "blood_bank_name": bank_name,
             "horizon_day": day_idx + 1,
             "base_value": round(base_val, 2),
+            "base_value_raw": round(base_val, 6),
             "predicted_value": round(predicted_clipped, 2),
-            "raw_model_output": round(predicted_val, 4),
-            "net_deviation": round(predicted_clipped - base_val, 2),
-            "efficiency_axiom_verified": bool(efficiency_err < 1e-4),
-            "efficiency_error": round(efficiency_err, 6),
+            "raw_model_output": round(predicted_val, 6),
+            "expected_delta": round(expected_delta, 6),
+            "attribution_sum": round(shap_sum, 6),
+            "net_deviation": round(predicted_val - base_val, 2),
+            "efficiency_axiom_verified": bool(efficiency_err <= 1e-4),
+            "efficiency_error": round(efficiency_err, 8),
+            "relative_efficiency_error": round(relative_err, 8),
+            "completeness_tolerance": 1e-4,
+            "baseline_description": "TreeSHAP tree_path_dependent expected model output E[f(x)].",
+            "all_features_count": len(self.feature_columns),
             "scenario_params": scenario_params or {},
             "top_features": contributions[:10],
             "top_positive_drivers": top_positive,
@@ -290,6 +328,8 @@ class BloodDemandShapExplainer:
         dengue_surge: bool = False,
         elective_surgeries: Optional[int] = None,
         model_type: str = "xgboost",
+        ig_steps: int = 256,
+        ig_quadrature: str = "gauss_legendre",
     ) -> Dict[str, Any]:
         """
         Applies perturbations strictly in RAW clinical units, recomputes derived
@@ -351,7 +391,10 @@ class BloodDemandShapExplainer:
             raw_vec[idx["net_gap_lag1"]] = raw_vec[idx["supply_lag_1"]] - raw_vec[idx["demand_lag_1"]]
 
         if dengue_surge and norm_comp in ("PLATELETS", "WHOLE_BLOOD"):
-            raw_vec[idx["dengue_epidemic_index"]] = max(raw_vec[idx["dengue_epidemic_index"]], 4.5)
+            # Keep dengue_epidemic_index strictly within the [0.0, 1.0] training domain.
+            raw_vec[idx["dengue_epidemic_index"]] = min(
+                1.0, max(raw_vec[idx["dengue_epidemic_index"]], 0.90)
+            )
             is_plt = 1.0 if norm_comp == "PLATELETS" else 0.0
             raw_vec[idx["platelet_dengue_surge"]] = raw_vec[idx["dengue_epidemic_index"]] * is_plt
 
@@ -385,6 +428,8 @@ class BloodDemandShapExplainer:
             res = ig_expl.explain_sequence(
                 seq_window=seq_w,
                 horizon_day=horizon_day,
+                steps=ig_steps,
+                quadrature=ig_quadrature,
                 blood_group=norm_group,
                 blood_component=norm_comp,
                 bank_name=bank_name,
@@ -417,7 +462,7 @@ class BloodDemandShapExplainer:
         explainer = self.explainers[day_idx]
 
         sample_df = self.background_df.sample(min(sample_size, len(self.background_df)), random_state=42)
-        X_sample = sample_df[self.feature_columns].values
+        X_sample = sample_df[self.feature_columns].values.astype(np.float32)
         shap_values = explainer(X_sample)
         display_names = [ClinicalShapNarrator.get_feature_meta(f)["display_name"] for f in self.feature_columns]
 

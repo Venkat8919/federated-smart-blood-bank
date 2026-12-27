@@ -16,6 +16,7 @@ supply-demand gap features in raw space and re-scaling strictly via feature_scal
 
 import hashlib
 import json
+import logging
 import os
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -163,6 +164,21 @@ class BloodDemandPredictor:
         return self._val_df
 
     def _checkpoint_path_for(self, model_type: str) -> str:
+        # Resolve active versioned checkpoint from model_config.json when configured
+        # (preserves legacy checkpoint files untouched for audit provenance).
+        if (
+            self.checkpoints_dir == CHECKPOINTS_DIR
+            and self.federated_checkpoints_dir == FEDERATED_CHECKPOINTS_DIR
+        ):
+            rel = (
+                self.model_config.get("models", {})
+                .get(model_type, {})
+                .get("active_versioned_path")
+            )
+            if rel:
+                candidate = REPO_ROOT / rel
+                if candidate.exists():
+                    return str(candidate)
         if model_type == "fedavg_lstm":
             return os.path.join(self.federated_checkpoints_dir, "global_fedavg_lstm.pt")
         if model_type == "lstm":
@@ -204,9 +220,31 @@ class BloodDemandPredictor:
                 bidirectional=False,
             )
             state_dict = torch.load(weights_path, map_location=self.device, weights_only=True)
+            for tensor_name, tensor_val in state_dict.items():
+                if isinstance(tensor_val, torch.Tensor) and not torch.isfinite(tensor_val).all():
+                    raise ValueError(f"Non-finite weights detected in '{weights_path}' tensor '{tensor_name}'.")
             model.load_state_dict(state_dict, strict=True)
             model.to(self.device)
             model.eval()
+            meta_file = os.path.splitext(weights_path)[0] + "_meta.json"
+            if os.path.exists(meta_file):
+                try:
+                    with open(meta_file, "r") as mf:
+                        ckpt_meta = json.load(mf)
+                    actual_sha = compute_file_sha256(weights_path)
+                    expected_sha = ckpt_meta.get("sha256")
+                    if expected_sha and expected_sha.lower() != actual_sha.lower():
+                        logging.getLogger(__name__).warning(
+                            "Checkpoint SHA-256 mismatch for %s (meta=%s, actual=%s).",
+                            weights_path, expected_sha, actual_sha,
+                        )
+                    if ckpt_meta.get("training_completed") is False:
+                        logging.getLogger(__name__).warning(
+                            "Loaded checkpoint %s is marked incomplete (round %s/%s).",
+                            weights_path, ckpt_meta.get("server_round"), ckpt_meta.get("total_rounds"),
+                        )
+                except (json.JSONDecodeError, OSError):
+                    pass
         elif mt == "gru":
             hidden_dim = int(self.model_config.get("models", {}).get("gru", {}).get("hidden_dim", 48))
             num_layers = int(self.model_config.get("models", {}).get("gru", {}).get("layers", 2))
@@ -217,6 +255,9 @@ class BloodDemandPredictor:
                 output_dim=NATIVE_HORIZON,
             )
             state_dict = torch.load(weights_path, map_location=self.device, weights_only=True)
+            for tensor_name, tensor_val in state_dict.items():
+                if isinstance(tensor_val, torch.Tensor) and not torch.isfinite(tensor_val).all():
+                    raise ValueError(f"Non-finite weights detected in '{weights_path}' tensor '{tensor_name}'.")
             model.load_state_dict(state_dict, strict=True)
             model.to(self.device)
             model.eval()

@@ -162,6 +162,7 @@ def run_phase3_benchmarks() -> Dict:
     predictor = BloodDemandPredictor()
     out = {
         "generated_at": datetime.utcnow().isoformat() + "Z",
+        "model_version_tag": predictor.model_config.get("active_version_tag", "legacy"),
         "dataset_label": "SYNTHETIC_BENCHMARK",
         "dataset_path": "ml/data/processed/test.csv",
         "split_dates": predictor.metadata.get("split_dates", {}),

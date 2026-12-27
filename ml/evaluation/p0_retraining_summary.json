@@ -1,0 +1,572 @@
+{
+  "version_tag": "v20261227_leakfree",
+  "generated_at_utc": "2026-12-27T17:55:30.802571+00:00",
+  "dataset_fingerprint": {
+    "anti_leakage_certified": true,
+    "imputation_fit_split": "train_only",
+    "imputation_anti_leakage_certified": true,
+    "split_counts": {
+      "train": 94920,
+      "val": 18360,
+      "test": 9720
+    },
+    "split_dates": {
+      "train_start": "2024-01-31",
+      "train_end": "2026-03-31",
+      "val_start": "2026-04-01",
+      "val_end": "2026-08-31",
+      "test_start": "2026-09-01",
+      "test_end": "2026-11-20"
+    },
+    "target_mean_train": 3.6224926253687317,
+    "target_std_train": 7.749817350487492,
+    "feature_count": 62,
+    "file_sha256": {
+      "train.csv": "60c4813e28e3bc35bfb257aa264cf2513f0b91480a0ea34c7fb32e7e4d6f4ce6",
+      "val.csv": "8c62b4a831e90fdf0f9df798f5a69803f3ff104d27119bb759de0adc4716796e",
+      "test.csv": "cce6c8424afb92cfbdba5b7d16732ee516c884772a1d4d443ae7cc644cbd722a",
+      "imputer.pkl": "b7e49b72709ce59cbc77155c1b05bd14470153db5385277358790f50a5e116c5",
+      "feature_scaler.pkl": "88b3fd80e24726c356668adc9bbb71c8a1b2054e683c9e557ca02310f14edbcb",
+      "target_scaler.pkl": "c4cd3af7df4ef90b30d90d1b5be77fc228d08cab4663b6f8671c3890220fbcf2"
+    }
+  },
+  "legacy_checkpoints_preserved": {
+    "lstm": {
+      "path": "ml/models/checkpoints/lstm_model.pt",
+      "sha256": "ceb94b558f784a11f02fd9a76c844b129b454008d9c4a137916f16ca9a219f68"
+    },
+    "gru": {
+      "path": "ml/models/checkpoints/gru_model.pt",
+      "sha256": "2b891f1a4cc7f7495efec9b4ce5ba7b7cf4b73446858b782b1d1d09d18d54004"
+    },
+    "xgboost": {
+      "path": "ml/models/checkpoints/xgboost_model.pkl",
+      "sha256": "d9d1f455373d4075a29d0bf18e787d0dee8e3cd431791cd8b6da622e1763965e"
+    },
+    "fedavg_lstm": {
+      "path": "federated/checkpoints/global_fedavg_lstm.pt",
+      "sha256": "92bd58d7e95dfd119a63c1a3ad0eda73543799c32541a8b4b06dcae630d18860"
+    }
+  },
+  "new_versioned_checkpoints": {
+    "xgboost": {
+      "model_type": "xgboost",
+      "architecture": "MultiOutputRegressor(XGBRegressor)",
+      "training_config": {
+        "n_estimators": 150,
+        "max_depth": 5,
+        "learning_rate": 0.05,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "random_state": 42
+      },
+      "train_time_sec": 4.98,
+      "test_metrics_7d": {
+        "mae": 1.294,
+        "rmse": 2.52,
+        "mape_percent": 47.07,
+        "mape_valid_count": 22949,
+        "wape_percent": 35.77,
+        "r2_score": 0.887,
+        "horizon_days": 7,
+        "sample_count": 5400,
+        "per_step_metrics": {
+          "day_1": {
+            "mae": 1.296,
+            "rmse": 2.419,
+            "wape": 35.96,
+            "mape_percent": 47.15,
+            "mape_valid_count": 3296,
+            "r2_score": 0.8922
+          },
+          "day_2": {
+            "mae": 1.268,
+            "rmse": 2.412,
+            "wape": 35.8,
+            "mape_percent": 47.41,
+            "mape_valid_count": 3261,
+            "r2_score": 0.8915
+          },
+          "day_3": {
+            "mae": 1.283,
+            "rmse": 2.421,
+            "wape": 36.11,
+            "mape_percent": 47.22,
+            "mape_valid_count": 3259,
+            "r2_score": 0.891
+          },
+          "day_4": {
+            "mae": 1.282,
+            "rmse": 2.404,
+            "wape": 35.5,
+            "mape_percent": 47.09,
+            "mape_valid_count": 3272,
+            "r2_score": 0.8953
+          },
+          "day_5": {
+            "mae": 1.306,
+            "rmse": 2.648,
+            "wape": 35.42,
+            "mape_percent": 46.77,
+            "mape_valid_count": 3295,
+            "r2_score": 0.8814
+          },
+          "day_6": {
+            "mae": 1.321,
+            "rmse": 2.679,
+            "wape": 35.85,
+            "mape_percent": 46.71,
+            "mape_valid_count": 3293,
+            "r2_score": 0.8782
+          },
+          "day_7": {
+            "mae": 1.305,
+            "rmse": 2.639,
+            "wape": 35.74,
+            "mape_percent": 47.15,
+            "mape_valid_count": 3273,
+            "r2_score": 0.8807
+          }
+        }
+      },
+      "dataset_fingerprint": {
+        "anti_leakage_certified": true,
+        "imputation_fit_split": "train_only",
+        "imputation_anti_leakage_certified": true,
+        "split_counts": {
+          "train": 94920,
+          "val": 18360,
+          "test": 9720
+        },
+        "split_dates": {
+          "train_start": "2024-01-31",
+          "train_end": "2026-03-31",
+          "val_start": "2026-04-01",
+          "val_end": "2026-08-31",
+          "test_start": "2026-09-01",
+          "test_end": "2026-11-20"
+        },
+        "target_mean_train": 3.6224926253687317,
+        "target_std_train": 7.749817350487492,
+        "feature_count": 62,
+        "file_sha256": {
+          "train.csv": "60c4813e28e3bc35bfb257aa264cf2513f0b91480a0ea34c7fb32e7e4d6f4ce6",
+          "val.csv": "8c62b4a831e90fdf0f9df798f5a69803f3ff104d27119bb759de0adc4716796e",
+          "test.csv": "cce6c8424afb92cfbdba5b7d16732ee516c884772a1d4d443ae7cc644cbd722a",
+          "imputer.pkl": "b7e49b72709ce59cbc77155c1b05bd14470153db5385277358790f50a5e116c5",
+          "feature_scaler.pkl": "88b3fd80e24726c356668adc9bbb71c8a1b2054e683c9e557ca02310f14edbcb",
+          "target_scaler.pkl": "c4cd3af7df4ef90b30d90d1b5be77fc228d08cab4663b6f8671c3890220fbcf2"
+        }
+      },
+      "version_file": "xgboost_model_v20261227_leakfree_47022ffa.pkl",
+      "relative_path": "ml/models/checkpoints/versions/xgboost_model_v20261227_leakfree_47022ffa.pkl",
+      "sha256": "47022ffa4c4ac3e4b920651e35429827444442762671415084547a9da038e9e3",
+      "size_bytes": 2653142,
+      "saved_at_utc": "2026-12-27T17:32:03.136946+00:00"
+    },
+    "lstm": {
+      "model_type": "lstm",
+      "architecture": "DemandLSTM",
+      "input_dim": 62,
+      "hidden_dim": 64,
+      "num_layers": 2,
+      "output_dim": 7,
+      "dropout": 0.2,
+      "parameter_count": 68775,
+      "training_config": {
+        "num_epochs": 18,
+        "epochs_run": 11,
+        "batch_size": 256,
+        "lr": 0.001,
+        "patience": 5,
+        "seed": 42
+      },
+      "train_time_sec": 250.12,
+      "training_history": {
+        "train_loss": [
+          0.1048,
+          0.05476,
+          0.04902,
+          0.04692,
+          0.04572,
+          0.0454,
+          0.04428,
+          0.04374,
+          0.04327,
+          0.04268,
+          0.04234
+        ],
+        "val_loss": [
+          0.06144,
+          0.04887,
+          0.04724,
+          0.04633,
+          0.04528,
+          0.04497,
+          0.04625,
+          0.04571,
+          0.04612,
+          0.04599,
+          0.04743
+        ],
+        "val_mae": [
+          1.584,
+          1.516,
+          1.516,
+          1.552,
+          1.523,
+          1.514,
+          1.577,
+          1.558,
+          1.589,
+          1.592,
+          1.643
+        ]
+      },
+      "test_metrics_7d": {
+        "mae": 1.498,
+        "rmse": 2.566,
+        "mape_percent": 44.96,
+        "mape_valid_count": 22949,
+        "wape_percent": 41.4,
+        "r2_score": 0.8828,
+        "horizon_days": 7,
+        "sample_count": 5400,
+        "per_step_metrics": {
+          "day_1": {
+            "mae": 1.452,
+            "rmse": 2.396,
+            "wape": 40.28,
+            "mape_percent": 44.31,
+            "mape_valid_count": 3296,
+            "r2_score": 0.8942
+          },
+          "day_2": {
+            "mae": 1.435,
+            "rmse": 2.413,
+            "wape": 40.49,
+            "mape_percent": 42.47,
+            "mape_valid_count": 3261,
+            "r2_score": 0.8914
+          },
+          "day_3": {
+            "mae": 1.423,
+            "rmse": 2.418,
+            "wape": 40.06,
+            "mape_percent": 40.86,
+            "mape_valid_count": 3259,
+            "r2_score": 0.8913
+          },
+          "day_4": {
+            "mae": 1.412,
+            "rmse": 2.394,
+            "wape": 39.1,
+            "mape_percent": 40.41,
+            "mape_valid_count": 3272,
+            "r2_score": 0.8962
+          },
+          "day_5": {
+            "mae": 1.489,
+            "rmse": 2.72,
+            "wape": 40.39,
+            "mape_percent": 43.08,
+            "mape_valid_count": 3295,
+            "r2_score": 0.8748
+          },
+          "day_6": {
+            "mae": 1.658,
+            "rmse": 2.819,
+            "wape": 45.02,
+            "mape_percent": 52.51,
+            "mape_valid_count": 3293,
+            "r2_score": 0.8652
+          },
+          "day_7": {
+            "mae": 1.619,
+            "rmse": 2.759,
+            "wape": 44.33,
+            "mape_percent": 51.03,
+            "mape_valid_count": 3273,
+            "r2_score": 0.8695
+          }
+        }
+      },
+      "dataset_fingerprint": {
+        "anti_leakage_certified": true,
+        "imputation_fit_split": "train_only",
+        "imputation_anti_leakage_certified": true,
+        "split_counts": {
+          "train": 94920,
+          "val": 18360,
+          "test": 9720
+        },
+        "split_dates": {
+          "train_start": "2024-01-31",
+          "train_end": "2026-03-31",
+          "val_start": "2026-04-01",
+          "val_end": "2026-08-31",
+          "test_start": "2026-09-01",
+          "test_end": "2026-11-20"
+        },
+        "target_mean_train": 3.6224926253687317,
+        "target_std_train": 7.749817350487492,
+        "feature_count": 62,
+        "file_sha256": {
+          "train.csv": "60c4813e28e3bc35bfb257aa264cf2513f0b91480a0ea34c7fb32e7e4d6f4ce6",
+          "val.csv": "8c62b4a831e90fdf0f9df798f5a69803f3ff104d27119bb759de0adc4716796e",
+          "test.csv": "cce6c8424afb92cfbdba5b7d16732ee516c884772a1d4d443ae7cc644cbd722a",
+          "imputer.pkl": "b7e49b72709ce59cbc77155c1b05bd14470153db5385277358790f50a5e116c5",
+          "feature_scaler.pkl": "88b3fd80e24726c356668adc9bbb71c8a1b2054e683c9e557ca02310f14edbcb",
+          "target_scaler.pkl": "c4cd3af7df4ef90b30d90d1b5be77fc228d08cab4663b6f8671c3890220fbcf2"
+        }
+      },
+      "version_file": "lstm_model_v20261227_leakfree_00151f65.pt",
+      "relative_path": "ml/models/checkpoints/versions/lstm_model_v20261227_leakfree_00151f65.pt",
+      "sha256": "00151f65b6b23957d5c5c7fd04ee5939fab882ef5451a96e7e035f2b62a54d85",
+      "size_bytes": 280417,
+      "saved_at_utc": "2026-12-27T17:36:15.587901+00:00"
+    },
+    "gru": {
+      "model_type": "gru",
+      "architecture": "DemandGRU",
+      "input_dim": 62,
+      "hidden_dim": 48,
+      "num_layers": 2,
+      "output_dim": 7,
+      "dropout": 0.2,
+      "parameter_count": 31591,
+      "training_config": {
+        "num_epochs": 18,
+        "epochs_run": 14,
+        "batch_size": 256,
+        "lr": 0.001,
+        "patience": 5,
+        "seed": 42
+      },
+      "train_time_sec": 515.39,
+      "training_history": {
+        "train_loss": [
+          0.09351,
+          0.05699,
+          0.05327,
+          0.05231,
+          0.05206,
+          0.05115,
+          0.05122,
+          0.05106,
+          0.05079,
+          0.05126,
+          0.05053,
+          0.05042,
+          0.05032,
+          0.05007
+        ],
+        "val_loss": [
+          0.05335,
+          0.04814,
+          0.04378,
+          0.04316,
+          0.04468,
+          0.04246,
+          0.04419,
+          0.04285,
+          0.04219,
+          0.04331,
+          0.04273,
+          0.04247,
+          0.04289,
+          0.04251
+        ],
+        "val_mae": [
+          1.465,
+          1.389,
+          1.355,
+          1.334,
+          1.339,
+          1.335,
+          1.341,
+          1.33,
+          1.319,
+          1.323,
+          1.315,
+          1.327,
+          1.327,
+          1.326
+        ]
+      },
+      "test_metrics_7d": {
+        "mae": 1.287,
+        "rmse": 2.482,
+        "mape_percent": 43.33,
+        "mape_valid_count": 22949,
+        "wape_percent": 35.56,
+        "r2_score": 0.8904,
+        "horizon_days": 7,
+        "sample_count": 5400,
+        "per_step_metrics": {
+          "day_1": {
+            "mae": 1.287,
+            "rmse": 2.353,
+            "wape": 35.71,
+            "mape_percent": 42.25,
+            "mape_valid_count": 3296,
+            "r2_score": 0.8979
+          },
+          "day_2": {
+            "mae": 1.269,
+            "rmse": 2.34,
+            "wape": 35.82,
+            "mape_percent": 43.61,
+            "mape_valid_count": 3261,
+            "r2_score": 0.8979
+          },
+          "day_3": {
+            "mae": 1.273,
+            "rmse": 2.347,
+            "wape": 35.85,
+            "mape_percent": 43.33,
+            "mape_valid_count": 3259,
+            "r2_score": 0.8976
+          },
+          "day_4": {
+            "mae": 1.284,
+            "rmse": 2.371,
+            "wape": 35.55,
+            "mape_percent": 43.53,
+            "mape_valid_count": 3272,
+            "r2_score": 0.8982
+          },
+          "day_5": {
+            "mae": 1.301,
+            "rmse": 2.655,
+            "wape": 35.27,
+            "mape_percent": 43.84,
+            "mape_valid_count": 3295,
+            "r2_score": 0.8808
+          },
+          "day_6": {
+            "mae": 1.301,
+            "rmse": 2.655,
+            "wape": 35.33,
+            "mape_percent": 44.12,
+            "mape_valid_count": 3293,
+            "r2_score": 0.8804
+          },
+          "day_7": {
+            "mae": 1.294,
+            "rmse": 2.624,
+            "wape": 35.43,
+            "mape_percent": 42.64,
+            "mape_valid_count": 3273,
+            "r2_score": 0.882
+          }
+        }
+      },
+      "dataset_fingerprint": {
+        "anti_leakage_certified": true,
+        "imputation_fit_split": "train_only",
+        "imputation_anti_leakage_certified": true,
+        "split_counts": {
+          "train": 94920,
+          "val": 18360,
+          "test": 9720
+        },
+        "split_dates": {
+          "train_start": "2024-01-31",
+          "train_end": "2026-03-31",
+          "val_start": "2026-04-01",
+          "val_end": "2026-08-31",
+          "test_start": "2026-09-01",
+          "test_end": "2026-11-20"
+        },
+        "target_mean_train": 3.6224926253687317,
+        "target_std_train": 7.749817350487492,
+        "feature_count": 62,
+        "file_sha256": {
+          "train.csv": "60c4813e28e3bc35bfb257aa264cf2513f0b91480a0ea34c7fb32e7e4d6f4ce6",
+          "val.csv": "8c62b4a831e90fdf0f9df798f5a69803f3ff104d27119bb759de0adc4716796e",
+          "test.csv": "cce6c8424afb92cfbdba5b7d16732ee516c884772a1d4d443ae7cc644cbd722a",
+          "imputer.pkl": "b7e49b72709ce59cbc77155c1b05bd14470153db5385277358790f50a5e116c5",
+          "feature_scaler.pkl": "88b3fd80e24726c356668adc9bbb71c8a1b2054e683c9e557ca02310f14edbcb",
+          "target_scaler.pkl": "c4cd3af7df4ef90b30d90d1b5be77fc228d08cab4663b6f8671c3890220fbcf2"
+        }
+      },
+      "version_file": "gru_model_v20261227_leakfree_c17be579.pt",
+      "relative_path": "ml/models/checkpoints/versions/gru_model_v20261227_leakfree_c17be579.pt",
+      "sha256": "c17be57919f3d10aed3a6aad7a40f506fdd13500630b052b523c28010620526a",
+      "size_bytes": 131025,
+      "saved_at_utc": "2026-12-27T17:44:51.848791+00:00"
+    },
+    "fedavg_lstm": {
+      "model_type": "fedavg_lstm",
+      "architecture": "DemandLSTM",
+      "input_dim": 62,
+      "hidden_dim": 64,
+      "num_layers": 2,
+      "output_dim": 7,
+      "dropout": 0.2,
+      "parameter_count": 68775,
+      "server_round": 6,
+      "total_rounds": 10,
+      "training_completed": true,
+      "training_config": {
+        "num_rounds": 10,
+        "best_round": 6,
+        "local_epochs": 1,
+        "lr": 0.001,
+        "batch_size": 128,
+        "seed": 42,
+        "clients": [
+          "BB-METRO-01",
+          "BB-HERITAGE-02",
+          "BB-APEX-03"
+        ],
+        "execution_mode": "FLOWER_IN_PROCESS_ORCHESTRATION"
+      },
+      "train_time_sec": 637.42,
+      "total_communication_bytes": 16506000,
+      "total_communication_mb": 15.7413,
+      "metrics": {
+        "test_loss": 0.04899,
+        "test_mae": 1.487,
+        "test_rmse": 2.936,
+        "test_wape": 41.1,
+        "test_r2": 0.8466
+      },
+      "dataset_fingerprint": {
+        "anti_leakage_certified": true,
+        "imputation_fit_split": "train_only",
+        "imputation_anti_leakage_certified": true,
+        "split_counts": {
+          "train": 94920,
+          "val": 18360,
+          "test": 9720
+        },
+        "split_dates": {
+          "train_start": "2024-01-31",
+          "train_end": "2026-03-31",
+          "val_start": "2026-04-01",
+          "val_end": "2026-08-31",
+          "test_start": "2026-09-01",
+          "test_end": "2026-11-20"
+        },
+        "target_mean_train": 3.6224926253687317,
+        "target_std_train": 7.749817350487492,
+        "feature_count": 62,
+        "file_sha256": {
+          "train.csv": "60c4813e28e3bc35bfb257aa264cf2513f0b91480a0ea34c7fb32e7e4d6f4ce6",
+          "val.csv": "8c62b4a831e90fdf0f9df798f5a69803f3ff104d27119bb759de0adc4716796e",
+          "test.csv": "cce6c8424afb92cfbdba5b7d16732ee516c884772a1d4d443ae7cc644cbd722a",
+          "imputer.pkl": "b7e49b72709ce59cbc77155c1b05bd14470153db5385277358790f50a5e116c5",
+          "feature_scaler.pkl": "88b3fd80e24726c356668adc9bbb71c8a1b2054e683c9e557ca02310f14edbcb",
+          "target_scaler.pkl": "c4cd3af7df4ef90b30d90d1b5be77fc228d08cab4663b6f8671c3890220fbcf2"
+        }
+      },
+      "version_file": "global_fedavg_lstm_v20261227_leakfree_r10_6de77829.pt",
+      "relative_path": "federated/checkpoints/versions/global_fedavg_lstm_v20261227_leakfree_r10_6de77829.pt",
+      "sha256": "6de778291c6b4f399cb5fd65989080176e9560cdc4b74dd1a799dc4c14fa2b09",
+      "size_bytes": 280457,
+      "saved_at_utc": "2026-12-27T17:55:30.695650+00:00"
+    }
+  }
+}

@@ -2,21 +2,58 @@
   "sequence_length": 30,
   "horizon_days": 7,
   "feature_count": 62,
+  "active_version_tag": "v20261227_leakfree",
+  "updated_at_utc": "2026-12-27T17:55:30.793011+00:00",
+  "dataset_anti_leakage_certified": true,
+  "imputation_fit_split": "train_only",
   "models": {
     "lstm": {
       "weights": "lstm_model.pt",
+      "active_versioned_path": "ml/models/checkpoints/versions/lstm_model_v20261227_leakfree_00151f65.pt",
+      "active_sha256": "00151f65b6b23957d5c5c7fd04ee5939fab882ef5451a96e7e035f2b62a54d85",
       "hidden_dim": 64,
       "layers": 2
     },
     "gru": {
       "weights": "gru_model.pt",
+      "active_versioned_path": "ml/models/checkpoints/versions/gru_model_v20261227_leakfree_c17be579.pt",
+      "active_sha256": "c17be57919f3d10aed3a6aad7a40f506fdd13500630b052b523c28010620526a",
       "hidden_dim": 48,
       "layers": 2
     },
     "xgboost": {
       "weights": "xgboost_model.pkl",
+      "active_versioned_path": "ml/models/checkpoints/versions/xgboost_model_v20261227_leakfree_47022ffa.pkl",
+      "active_sha256": "47022ffa4c4ac3e4b920651e35429827444442762671415084547a9da038e9e3",
       "n_estimators": 150,
       "max_depth": 5
+    },
+    "fedavg_lstm": {
+      "weights": "federated/checkpoints/global_fedavg_lstm.pt",
+      "active_versioned_path": "federated/checkpoints/versions/global_fedavg_lstm_v20261227_leakfree_r10_6de77829.pt",
+      "active_sha256": "6de778291c6b4f399cb5fd65989080176e9560cdc4b74dd1a799dc4c14fa2b09",
+      "hidden_dim": 64,
+      "layers": 2,
+      "rounds": 10,
+      "best_round": 6
+    }
+  },
+  "legacy_checkpoints_preserved": {
+    "lstm": {
+      "path": "ml/models/checkpoints/lstm_model.pt",
+      "sha256": "ceb94b558f784a11f02fd9a76c844b129b454008d9c4a137916f16ca9a219f68"
+    },
+    "gru": {
+      "path": "ml/models/checkpoints/gru_model.pt",
+      "sha256": "2b891f1a4cc7f7495efec9b4ce5ba7b7cf4b73446858b782b1d1d09d18d54004"
+    },
+    "xgboost": {
+      "path": "ml/models/checkpoints/xgboost_model.pkl",
+      "sha256": "d9d1f455373d4075a29d0bf18e787d0dee8e3cd431791cd8b6da622e1763965e"
+    },
+    "fedavg_lstm": {
+      "path": "federated/checkpoints/global_fedavg_lstm.pt",
+      "sha256": "92bd58d7e95dfd119a63c1a3ad0eda73543799c32541a8b4b06dcae630d18860"
     }
   },
   "target_scaler": {

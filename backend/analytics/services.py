@@ -107,8 +107,9 @@ def load_benchmark_json() -> Dict[str, Any]:
             with open(p3, "r") as f:
                 _BENCHMARK_CACHE = json.load(f)
                 return _BENCHMARK_CACHE
-        except Exception:
-            pass
+        except Exception as exc:
+            import logging
+            logging.getLogger(__name__).warning("Failed to load phase3_benchmarks.json: %s", exc)
 
     legacy = REPO_ROOT / "ml" / "evaluation" / "model_comparison.json"
     if legacy.exists():
@@ -121,8 +122,9 @@ def load_benchmark_json() -> Dict[str, Any]:
                     "xgboost": data.get("XGBoost Baseline", {}),
                 }}, "dataset_label": "SYNTHETIC_BENCHMARK"}
                 return _BENCHMARK_CACHE
-        except Exception:
-            pass
+        except Exception as exc:
+            import logging
+            logging.getLogger(__name__).warning("Failed to load legacy model_comparison.json: %s", exc)
     return {}
 
 
@@ -305,7 +307,16 @@ class ExplainabilityService:
     """
 
     @staticmethod
-    def get_global_importance(horizon_day: int = 1) -> Dict[str, Any]:
+    def get_global_importance(horizon_day: int = 1, model_type: str = "xgboost") -> Dict[str, Any]:
+        mt = (model_type or "xgboost").lower().strip()
+        if mt == "xgb":
+            mt = "xgboost"
+        if mt in ("fedavg_lstm", "lstm", "gru"):
+            from ml.explainability.lstm_explainer import LSTMIntegratedGradientsExplainer
+            from ml.models.inference import get_default_predictor
+
+            ig_expl = LSTMIntegratedGradientsExplainer(predictor=get_default_predictor(), model_type=mt)
+            return ig_expl.get_global_feature_importance(horizon_day=horizon_day)
         explainer = BloodDemandShapExplainer.get_instance()
         return explainer.get_global_feature_importance(horizon_day=horizon_day)
 
@@ -319,8 +330,13 @@ class ExplainabilityService:
         dengue_surge: bool = False,
         elective_surgeries: Optional[int] = None,
         model_type: str = "xgboost",
+        ig_steps: int = 256,
+        ig_quadrature: str = "gauss_legendre",
         user=None,
     ) -> Dict[str, Any]:
+        mt = (model_type or "xgboost").lower().strip()
+        if mt == "xgb":
+            mt = "xgboost"
         explainer = BloodDemandShapExplainer.get_instance()
         result = explainer.explain_scenario(
             blood_bank_id=blood_bank_id,
@@ -330,7 +346,9 @@ class ExplainabilityService:
             surge_active=surge_active,
             dengue_surge=dengue_surge,
             elective_surgeries=elective_surgeries,
-            model_type=model_type,
+            model_type=mt,
+            ig_steps=ig_steps,
+            ig_quadrature=ig_quadrature,
         )
 
         # Persist traceable explanation metadata
@@ -357,8 +375,9 @@ class ExplainabilityService:
             )
             result["explanation_log_id"] = str(log.id)
             result["model_version_tag"] = mv.version_tag if mv else None
-        except Exception:
-            pass
+        except Exception as exc:
+            import logging
+            logging.getLogger(__name__).warning("Failed to persist SHAPExplanationLog: %s", exc)
 
         return result
 
@@ -445,9 +464,11 @@ class DemandPredictionService:
         forecast_ids = []
 
         for group_code, group_display in BloodGroup.choices:
+            # Match PRBC-only forecast strictly against compatible PRBC available stock
             live_supply = BloodUnit.objects.filter(
                 blood_bank=blood_bank,
                 blood_group=group_code,
+                component_type__code__in=(ComponentType.PACKED_RED_BLOOD_CELLS, "PRBC"),
                 status=UnitStatus.AVAILABLE,
                 expiry_date__gt=now,
             ).count() if blood_bank else 0
@@ -587,6 +608,25 @@ class DemandPredictionService:
         }
 
 
+def _load_partition_train_counts() -> Dict[str, Optional[int]]:
+    """Reads per-bank training row counts from partition_metadata.json (never hardcoded)."""
+    meta_path = REPO_ROOT / "ml" / "data" / "federated_clients" / "partition_metadata.json"
+    if not meta_path.exists():
+        return {}
+    try:
+        with open(meta_path, "r", encoding="utf-8") as f:
+            meta = json.load(f)
+        out: Dict[str, Optional[int]] = {}
+        for cid, info in meta.items():
+            num_rows = info.get("splits", {}).get("train", {}).get("num_rows") if isinstance(info, dict) else None
+            out[str(cid)] = int(num_rows) if isinstance(num_rows, int) and num_rows >= 0 else None
+        return out
+    except Exception as exc:
+        import logging
+        logging.getLogger(__name__).warning("Failed to load partition_metadata.json: %s", exc)
+        return {}
+
+
 class FederatedLearningStatusService:
     """
     Exposes REAL Flower federated learning status from PostgreSQL persisted runs
@@ -603,8 +643,9 @@ class FederatedLearningStatusService:
         "grpc_mtls": False,
         "note": (
             "Payload structure verified (float32 tensors only, zero clinical strings/records). "
-            "Formal Differential Privacy (DP-SGD), Secure Aggregation (SecAgg), and gRPC mTLS "
-            "are NOT implemented yet."
+            "Bonawitz (2017) Secure Aggregation is implemented (enable with --secure-agg) but "
+            "was disabled for this recorded run. Formal DP-SGD, PKI identity binding, "
+            "Feldman VSS, and native gRPC mTLS are NOT implemented/enabled."
         ),
     }
 
@@ -661,13 +702,41 @@ class FederatedLearningStatusService:
                         }
 
                 clients = list(latest_clients_map.values())
+                final_m = exp.final_metrics or {}
+                secagg_meta = final_m.get("secure_aggregation") if isinstance(final_m, dict) else None
+                if not isinstance(secagg_meta, dict):
+                    secagg_meta = {
+                        "enabled": False,
+                        "protocol": None,
+                        "status": "DISABLED",
+                        "quorum_threshold": None,
+                        "successful_rounds": 0,
+                        "failed_rounds": 0,
+                        "rounds": [],
+                    }
+                secagg_active = bool(secagg_meta.get("enabled") and secagg_meta.get("successful_rounds", 0) > 0)
+                privacy = {
+                    **cls.PRIVACY_HONESTY,
+                    "secure_aggregation": secagg_active,
+                    "note": (
+                        "Payload structure verified + Bonawitz (2017) Secure Aggregation active "
+                        "(X25519 ECDH, AES-256-GCM share envelopes, Shamir secret sharing, Z_{2^64} masks). "
+                        "Formal DP-SGD and gRPC mTLS are not enabled."
+                        if secagg_active
+                        else cls.PRIVACY_HONESTY["note"]
+                    ),
+                }
                 return {
                     "source": "POSTGRESQL",
                     "experiment_name": exp.experiment_name,
                     "execution_mode": exp.execution_mode,
                     "current_round": len(rounds),
                     "max_rounds": exp.num_rounds,
-                    "aggregation_strategy": "Weighted FedAvg (Flower Framework)",
+                    "aggregation_strategy": (
+                        "Weighted FedAvg + Secure Aggregation (Bonawitz 2017)"
+                        if secagg_active
+                        else "Weighted FedAvg (Flower Framework)"
+                    ),
                     "server_status": f"EXPERIMENT_{exp.status}",
                     "convergence_rate": f"{loss_reduction_pct:.1f}% loss reduction" if loss_reduction_pct is not None else "N/A",
                     "total_communication_mb": round(exp.total_communication_bytes / (1024 * 1024), 2),
@@ -677,17 +746,179 @@ class FederatedLearningStatusService:
                         "total_rounds_completed": len(rounds),
                         "max_rounds": exp.num_rounds,
                     },
-                    "privacy_guarantees": cls.PRIVACY_HONESTY,
+                    "privacy_guarantees": privacy,
+                    "secure_aggregation": secagg_meta,
                     "clients": clients,
                     "client_nodes": clients,
                     "round_history": recharts_history,
                     "convergence_curve": recharts_history,
-                    "final_metrics": exp.final_metrics,
+                    "final_metrics": final_m,
                 }
-        except Exception:
-            pass
+        except Exception as exc:
+            import logging
+            logging.getLogger(__name__).warning("Failed to load PostgreSQL FL experiment run: %s", exc)
 
-        # 2. Fallback to verified disk JSON artifact (never fabricate defaults!)
+        # 2. Prefer live multi-process Flower gRPC history JSON (when present & newer)
+        grpc_path = REPO_ROOT / "federated" / "simulation" / "grpc_lstm_history.json"
+        if grpc_path.exists():
+            try:
+                with open(grpc_path, "r", encoding="utf-8") as f:
+                    gdata = json.load(f)
+                sh = gdata.get("strategy_history", {})
+                g_rounds = sh.get("rounds", [])
+                secagg_meta = gdata.get("secure_aggregation") or {
+                    "enabled": False,
+                    "protocol": None,
+                    "status": "DISABLED",
+                    "quorum_threshold": None,
+                    "successful_rounds": 0,
+                    "failed_rounds": 0,
+                    "rounds": [],
+                }
+                secagg_rounds = secagg_meta.get("rounds", [])
+                has_configured_run = (
+                    gdata.get("num_rounds_configured") is not None
+                    or gdata.get("completed_rounds") is not None
+                )
+                if g_rounds or secagg_rounds or has_configured_run:
+                    losses = sh.get("train_loss", [])
+                    first_loss = float(losses[0]) if losses else 0.0
+                    last_loss = float(losses[-1]) if losses else 0.0
+                    loss_red = round(((first_loss - last_loss) / first_loss) * 100.0, 2) if first_loss > 0 else None
+                    gth_map = {int(r.get("round", -1)): r for r in gdata.get("global_test_history", [])}
+                    recharts_history = []
+                    for idx, rn in enumerate(g_rounds):
+                        te = gth_map.get(int(rn), {})
+                        recharts_history.append({
+                            "round": f"Round {rn}",
+                            "global_loss": round(float(losses[idx]), 4) if idx < len(losses) else None,
+                            "local_loss_blr": None,
+                            "local_loss_mys": None,
+                            "local_loss_hub": None,
+                            "parameter_delta_l2": sh.get("global_delta_l2", [None] * len(g_rounds))[idx],
+                            "global_test_mae": te.get("test_mae"),
+                        })
+
+                    name_map = {
+                        "BB-METRO-01": "Metro Central Blood Bank (Level-1 Trauma)",
+                        "BB-HERITAGE-02": "Heritage Regional Blood Bank (Suburban)",
+                        "BB-APEX-03": "Apex Regional Transfusion Center (Surgical)",
+                    }
+                    last_parts = sh.get("participating_clients", [[]])[-1] if sh.get("participating_clients") else []
+                    last_secagg = secagg_rounds[-1] if secagg_rounds else {}
+                    dropped_last = set(last_secagg.get("dropped_clients", []))
+                    known_ids = (
+                        sorted(set(last_parts) | dropped_last | set(name_map.keys()))
+                        if (last_parts or dropped_last)
+                        else []
+                    )
+                    weight_share = round(1.0 / max(len(last_parts), 1), 3) if last_parts else 0.0
+                    clients = []
+                    for cid in known_ids:
+                        participated = cid in last_parts
+                        status_label = (
+                            "Synchronized"
+                            if participated
+                            else ("Dropped (masked recovered)" if cid in dropped_last else "Offline")
+                        )
+                        clients.append({
+                            "id": cid,
+                            "name": name_map.get(cid, cid),
+                            "samples": None,
+                            "weight": weight_share if participated else 0.0,
+                            "round_loss": None,
+                            "status": status_label,
+                            "participated": participated,
+                        })
+
+                    dropout_events = [
+                        {
+                            "round": sr.get("round_id"),
+                            "dropped_clients": sr.get("dropped_clients", []),
+                            "participating_clients": sr.get("participating_clients", []),
+                        }
+                        for sr in secagg_rounds
+                        if sr.get("dropped_clients")
+                    ]
+                    secagg_active = bool(secagg_meta.get("enabled") and secagg_meta.get("successful_rounds", 0) > 0)
+                    # Strip any unexpected sensitive keys defensively
+                    safe_secagg_rounds = [
+                        {
+                            "round_id": sr.get("round_id"),
+                            "status": sr.get("status"),
+                            "threshold": sr.get("threshold"),
+                            "u1_advertised": sr.get("u1_advertised"),
+                            "u2_shared": sr.get("u2_shared"),
+                            "u3_masked": sr.get("u3_masked"),
+                            "u4_unmasked": sr.get("u4_unmasked"),
+                            "participating_clients": sr.get("participating_clients", []),
+                            "dropped_clients": sr.get("dropped_clients", []),
+                            "rejected_updates": sr.get("rejected_updates", 0),
+                            "fit_failures": sr.get("fit_failures", 0),
+                            "reason": sr.get("reason"),
+                        }
+                        for sr in secagg_rounds
+                    ]
+                    safe_secagg = {
+                        "enabled": bool(secagg_meta.get("enabled")),
+                        "protocol": secagg_meta.get("protocol"),
+                        "status": secagg_meta.get("status", "DISABLED"),
+                        "quorum_threshold": secagg_meta.get("quorum_threshold"),
+                        "successful_rounds": int(secagg_meta.get("successful_rounds", 0)),
+                        "failed_rounds": int(secagg_meta.get("failed_rounds", 0)),
+                        "rounds": safe_secagg_rounds,
+                    }
+                    privacy = {
+                        **cls.PRIVACY_HONESTY,
+                        "secure_aggregation": secagg_active,
+                        "note": (
+                            "Bonawitz (2017) Secure Aggregation verified across multi-process Flower gRPC "
+                            "(X25519 ECDH, AES-256-GCM share envelopes, Shamir F_{2^127-1}, Z_{2^64} masks). "
+                            "Individual client updates and secrets are never exposed."
+                            if secagg_active
+                            else cls.PRIVACY_HONESTY["note"]
+                        ),
+                    }
+                    completed = int(gdata.get("completed_rounds", len(g_rounds)))
+                    configured = int(gdata.get("num_rounds_configured", completed))
+                    return {
+                        "source": "FLOWER_GRPC_HISTORY_JSON",
+                        "experiment_name": (
+                            "Flower Multi-Process gRPC (SecAgg)" if secagg_active else "Flower Multi-Process gRPC"
+                        ),
+                        "execution_mode": gdata.get("execution_mode", "FLOWER_GRPC_MULTI_PROCESS"),
+                        "current_round": completed,
+                        "max_rounds": configured,
+                        "aggregation_strategy": (
+                            "Weighted FedAvg + Secure Aggregation (Bonawitz 2017)"
+                            if secagg_active
+                            else "Weighted FedAvg (Flower Framework)"
+                        ),
+                        "server_status": (
+                            "EXPERIMENT_COMPLETED"
+                            if completed >= configured and secagg_meta.get("failed_rounds", 0) == 0
+                            else "PARTIAL_OR_DEGRADED"
+                        ),
+                        "convergence_rate": f"{loss_red:.1f}% loss reduction" if loss_red is not None else "N/A",
+                        "total_communication_mb": gdata.get("total_communication_mb"),
+                        "dropout_events": dropout_events,
+                        "rounds_summary": {
+                            "total_rounds_completed": completed,
+                            "max_rounds": configured,
+                        },
+                        "privacy_guarantees": privacy,
+                        "secure_aggregation": safe_secagg,
+                        "clients": clients,
+                        "client_nodes": clients,
+                        "round_history": recharts_history,
+                        "convergence_curve": recharts_history,
+                        "final_metrics": gdata.get("final_metrics", {}),
+                    }
+            except Exception as exc:
+                import logging
+                logging.getLogger(__name__).warning("Failed to load grpc_lstm_history.json: %s", exc)
+
+        # 3. Fallback to verified disk simulation JSON artifact (never fabricate defaults!)
         history_path = REPO_ROOT / "federated" / "simulation" / "federated_lstm_history.json"
         if history_path.exists():
             try:
@@ -710,10 +941,43 @@ class FederatedLearningStatusService:
                             "global_test_mae": r.get("global_test_mae"),
                         })
                     last_cl = rounds_list[-1].get("client_train_losses", {})
+                    partition_counts = _load_partition_train_counts()
+                    recorded_counts = history_data.get("client_sample_counts", {})
+                    if not isinstance(recorded_counts, dict):
+                        recorded_counts = {}
+                    bank_meta = [
+                        ("BB-METRO-01", "Metro Central Blood Bank (Level-1 Trauma)"),
+                        ("BB-HERITAGE-02", "Heritage Regional Blood Bank (Suburban)"),
+                        ("BB-APEX-03", "Apex Regional Transfusion Center (Surgical)"),
+                    ]
+                    resolved_samples = {
+                        cid: (
+                            int(recorded_counts[cid])
+                            if isinstance(recorded_counts.get(cid), int)
+                            else partition_counts.get(cid)
+                        )
+                        for cid, _ in bank_meta
+                    }
+                    total_samples = (
+                        sum(v for v in resolved_samples.values() if isinstance(v, int) and v > 0)
+                        if all(isinstance(v, int) and v > 0 for v in resolved_samples.values())
+                        else 0
+                    )
                     clients = [
-                        {"id": "BB-METRO-01", "name": "Metro Central Blood Bank (Level-1 Trauma)", "samples": 31640, "weight": 0.333, "round_loss": round(float(last_cl["BB-METRO-01"]), 4) if "BB-METRO-01" in last_cl else None, "status": "Synchronized"},
-                        {"id": "BB-HERITAGE-02", "name": "Heritage Regional Blood Bank (Suburban)", "samples": 31640, "weight": 0.333, "round_loss": round(float(last_cl["BB-HERITAGE-02"]), 4) if "BB-HERITAGE-02" in last_cl else None, "status": "Synchronized"},
-                        {"id": "BB-APEX-03", "name": "Apex Regional Transfusion Center (Surgical)", "samples": 31640, "weight": 0.333, "round_loss": round(float(last_cl["BB-APEX-03"]), 4) if "BB-APEX-03" in last_cl else None, "status": "Synchronized"},
+                        {
+                            "id": cid,
+                            "name": name,
+                            "samples": resolved_samples[cid],
+                            "weight": (
+                                round(resolved_samples[cid] / total_samples, 3)
+                                if total_samples > 0 and isinstance(resolved_samples[cid], int)
+                                else None
+                            ),
+                            "round_loss": round(float(last_cl[cid]), 4) if cid in last_cl else None,
+                            "status": "Synchronized" if cid in last_cl else "Unknown",
+                            "participated": cid in last_cl if last_cl else None,
+                        }
+                        for cid, name in bank_meta
                     ]
                     return {
                         "source": "SIMULATION_ARTIFACT_JSON",
@@ -729,6 +993,15 @@ class FederatedLearningStatusService:
                             "max_rounds": history_data.get("num_rounds", len(rounds_list)),
                         },
                         "privacy_guarantees": cls.PRIVACY_HONESTY,
+                        "secure_aggregation": {
+                            "enabled": False,
+                            "protocol": None,
+                            "status": "DISABLED",
+                            "quorum_threshold": None,
+                            "successful_rounds": 0,
+                            "failed_rounds": 0,
+                            "rounds": [],
+                        },
                         "clients": clients,
                         "client_nodes": clients,
                         "round_history": recharts_history,
@@ -749,6 +1022,15 @@ class FederatedLearningStatusService:
             "dropout_events": [],
             "rounds_summary": {"total_rounds_completed": 0, "max_rounds": 0},
             "privacy_guarantees": cls.PRIVACY_HONESTY,
+            "secure_aggregation": {
+                "enabled": False,
+                "protocol": None,
+                "status": "DISABLED",
+                "quorum_threshold": None,
+                "successful_rounds": 0,
+                "failed_rounds": 0,
+                "rounds": [],
+            },
             "clients": [],
             "client_nodes": [],
             "round_history": [],

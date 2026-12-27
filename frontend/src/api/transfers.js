@@ -4,14 +4,14 @@
  * Zero mock fallbacks; strictly backed by Django REST services.
  */
 
-import { apiClient, apiRequest, unwrapList } from './client';
+import { apiClient, apiRequest, fetchAllPages, unwrapList } from './client';
 
 export const getTransfers = async (filters = {}) => {
-  const data = await apiRequest(
-    () => apiClient.get('/transfers/', { params: filters }),
+  return fetchAllPages(
+    '/transfers/',
+    { params: filters },
     'Failed to load inter-bank transfers.'
   );
-  return unwrapList(data);
 };
 
 export const getTransferDetails = async (id) => {
@@ -117,11 +117,7 @@ export const getSurplusInventory = async (bankId, minDaysToExpiry = 2) => {
 
 export const getShortages = async (bankId) => {
   const params = bankId ? { blood_bank: bankId } : {};
-  const data = await apiRequest(
-    () => apiClient.get('/shortages/', { params }),
-    'Failed to load shortage reports.'
-  );
-  return unwrapList(data);
+  return fetchAllPages('/shortages/', { params }, 'Failed to load shortage reports.');
 };
 
 export const reportShortage = async (shortageData) => {

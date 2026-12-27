@@ -43,17 +43,34 @@ export const AdminManagementPage = () => {
     setLoading(true);
     setError(null);
     try {
-      const [u, b, h] = await Promise.all([
+      const [u, b] = await Promise.all([
         getUsers(),
         getBloodBanks(),
-        getHospitals().catch(() => []),
       ]);
       setUsers(u);
       setBanks(b);
-      setHospitals(h);
+
+      const failures = [];
+      const [hRes, aRes] = await Promise.allSettled([
+        getHospitals(),
+        isSysAdmin ? getUserRoleAudits() : Promise.resolve([]),
+      ]);
+      if (hRes.status === "fulfilled") {
+        setHospitals(hRes.value);
+      } else {
+        setHospitals([]);
+        failures.push(`hospitals (${hRes.reason?.message || "request failed"})`);
+      }
       if (isSysAdmin) {
-        const a = await getUserRoleAudits().catch(() => []);
-        setAudits(a);
+        if (aRes.status === "fulfilled") {
+          setAudits(aRes.value);
+        } else {
+          setAudits([]);
+          failures.push(`role audits (${aRes.reason?.message || "request failed"})`);
+        }
+      }
+      if (failures.length > 0) {
+        setError(`Some admin data failed to load: ${failures.join("; ")}.`);
       }
     } catch (err) {
       setError(err.message || "Failed to load admin management console.");

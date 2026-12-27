@@ -15,7 +15,7 @@ from datetime import datetime, timezone, timedelta
 from typing import Dict, List, Any, Optional
 from django.db import transaction
 
-from inventory.models import BloodUnit, BloodComponentType, BloodInventory
+from inventory.models import BloodUnit, BloodComponentType, BloodInventory, CLEARED_TTI_QUERY
 from inventory.services import InventoryService
 from hospitals.models import BloodBank
 from notifications.models import SystemAlert
@@ -268,7 +268,7 @@ class InventoryMonitoringService:
                                 component_type=comp_type,
                                 status=UnitStatus.AVAILABLE,
                                 expiry_date__gt=now,
-                            ).order_by("expiry_date").values_list("expiry_date", flat=True).first() or (now + timedelta(days=20))
+                            ).filter(CLEARED_TTI_QUERY).order_by("expiry_date").values_list("expiry_date", flat=True).first() or (now + timedelta(days=20))
 
                             SurplusListing.objects.update_or_create(
                                 blood_bank=bank,

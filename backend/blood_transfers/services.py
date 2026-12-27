@@ -13,7 +13,7 @@ from blood_transfers.models import (
     BloodTransfer, BloodTransferItem, TransferApproval, BloodBankLocation,
     ShortageReport, SurplusListing, TransferRecommendation, TransferDispatch, ColdChainLog
 )
-from inventory.models import BloodUnit, InventoryAuditLog, DiscardLog
+from inventory.models import BloodUnit, InventoryAuditLog, DiscardLog, CLEARED_TTI_QUERY
 from inventory.services import InventoryService
 from notifications.models import NotificationCategory, SystemAlert
 from notifications.services import NotificationService
@@ -35,6 +35,23 @@ COLD_CHAIN_TRANSIT_RANGES = {
 }
 
 SAFETY_BUFFER_HOURS = 12.0
+
+COMPONENT_FORECAST_ALIASES = {
+    ComponentType.PACKED_RED_BLOOD_CELLS: (ComponentType.PACKED_RED_BLOOD_CELLS, "PRBC"),
+    "PRBC": (ComponentType.PACKED_RED_BLOOD_CELLS, "PRBC"),
+    ComponentType.FRESH_FROZEN_PLASMA: (ComponentType.FRESH_FROZEN_PLASMA, "FFP"),
+    "FFP": (ComponentType.FRESH_FROZEN_PLASMA, "FFP"),
+    ComponentType.PLATELET_CONCENTRATE: (ComponentType.PLATELET_CONCENTRATE, "PLATELETS"),
+    "PLATELETS": (ComponentType.PLATELET_CONCENTRATE, "PLATELETS"),
+    ComponentType.CRYOPRECIPITATE: (ComponentType.CRYOPRECIPITATE, "CRYO"),
+    "CRYO": (ComponentType.CRYOPRECIPITATE, "CRYO"),
+    ComponentType.WHOLE_BLOOD: (ComponentType.WHOLE_BLOOD,),
+}
+
+
+def get_component_forecast_aliases(component_code: str) -> tuple[str, ...]:
+    """Returns canonical and short forecast alias codes for a blood component."""
+    return COMPONENT_FORECAST_ALIASES.get(component_code, (component_code,))
 
 
 def is_cold_chain_temp_valid(component_code: str, temp_c: float) -> bool:
@@ -186,8 +203,8 @@ class TransferService:
 
         qs = BloodUnit.objects.filter(
             status=UnitStatus.AVAILABLE,
-            expiry_date__gt=min_expiry
-        ).select_related("blood_bank", "component_type")
+            expiry_date__gt=min_expiry,
+        ).filter(CLEARED_TTI_QUERY).select_related("blood_bank", "component_type")
 
         if blood_bank:
             qs = qs.filter(blood_bank=blood_bank)
@@ -203,6 +220,7 @@ class TransferService:
                     "blood_group": unit.blood_group,
                     "blood_group_display": unit.get_blood_group_display(),
                     "component_type_id": unit.component_type_id,
+                    "component_code": unit.component_type.code,
                     "component_name": unit.component_type.name,
                     "available_quantity": 0,
                     "expiry_risk_units_5d": 0,
@@ -214,13 +232,15 @@ class TransferService:
             if unit.expiry_date < surplus_summary[key]["earliest_expiry"]:
                 surplus_summary[key]["earliest_expiry"] = unit.expiry_date
 
-        # Attach forecast-adjusted shareable surplus where a cached 7-day forecast exists
+        # Attach forecast-adjusted shareable surplus matching the exact component (and known aliases)
         results = []
         for entry in surplus_summary.values():
+            comp_aliases = get_component_forecast_aliases(entry["component_code"])
             fc_row = (
                 DemandForecastRecord.objects.filter(
                     blood_bank_id=entry["blood_bank_id"],
                     blood_group=entry["blood_group"],
+                    component_code__in=comp_aliases,
                     horizon_days=7,
                 )
                 .order_by("-created_at")
@@ -313,7 +333,7 @@ class TransferService:
                 blood_group__in=compatible_groups,
                 status=UnitStatus.AVAILABLE,
                 expiry_date__gt=min_required_expiry,
-            ).order_by("expiry_date")
+            ).filter(CLEARED_TTI_QUERY).order_by("expiry_date")
 
             eligible_count = eligible_units.count()
             if eligible_count == 0:
@@ -327,7 +347,7 @@ class TransferService:
                 DemandForecastRecord.objects.filter(
                     blood_bank=candidate,
                     blood_group=blood_group,
-                    component_code=component_type.code,
+                    component_code__in=get_component_forecast_aliases(component_type.code),
                     horizon_days=7,
                 )
                 .order_by("-created_at")
@@ -658,7 +678,7 @@ class TransferService:
                 blood_group=locked_transfer.blood_group,
                 status=UnitStatus.AVAILABLE,
                 expiry_date__gt=min_required_expiry,
-            ).order_by("expiry_date")[:units_approved]
+            ).filter(CLEARED_TTI_QUERY).order_by("expiry_date", "id")[:units_approved]
         )
         candidate_units = exact_units
         remaining = units_approved - len(candidate_units)
@@ -672,7 +692,7 @@ class TransferService:
                         blood_group__in=alt_groups,
                         status=UnitStatus.AVAILABLE,
                         expiry_date__gt=min_required_expiry,
-                    ).order_by("expiry_date")[:remaining]
+                    ).filter(CLEARED_TTI_QUERY).order_by("expiry_date", "id")[:remaining]
                 )
                 candidate_units.extend(alt_units)
 
@@ -681,6 +701,11 @@ class TransferService:
                 f"Insufficient eligible stock with required transit + {int(SAFETY_BUFFER_HOURS)}h safety margin. "
                 f"Requested {units_approved} units, but only {len(candidate_units)} available."
             )
+
+        # Re-verify TTI clearance under row locks on InfectiousTestRecord (fail-closed)
+        InventoryService.assert_units_tti_cleared(
+            candidate_units, action_label="transfer reservation"
+        )
 
         # 2. Reserve each unit and create BloodTransferItem
         for unit in candidate_units:
@@ -861,8 +886,35 @@ class TransferService:
         Records packaging of units into temperature-controlled shipper container.
         """
         locked_transfer = BloodTransfer.objects.select_for_update(of=("self",)).get(id=transfer.id)
-        if locked_transfer.status not in [TransferStatus.REQUESTER_CONFIRMED, TransferStatus.SUPPLIER_APPROVED]:
-            raise ValidationError("Transfer must be confirmed prior to packaging.")
+        if locked_transfer.status != TransferStatus.REQUESTER_CONFIRMED:
+            raise ValidationError(
+                f"Transfer must be in REQUESTER_CONFIRMED status prior to packaging (current: {locked_transfer.status})."
+            )
+
+        now = datetime.now(timezone.utc)
+        items = list(locked_transfer.items.select_related("blood_unit"))
+        if not items:
+            raise ValidationError("Cannot package a transfer with no reserved blood units.")
+        unit_ids = [item.blood_unit_id for item in items]
+        locked_units = list(
+            BloodUnit.objects.select_for_update(of=("self",))
+            .filter(id__in=unit_ids)
+            .order_by("id")
+        )
+        locked_units_map = {u.id: u for u in locked_units}
+        for item in items:
+            unit = locked_units_map[item.blood_unit_id]
+            if unit.status != UnitStatus.RESERVED:
+                raise ValidationError(
+                    f"Cannot package unit {unit.unit_barcode}: expected RESERVED status, found {unit.status}."
+                )
+            if unit.expiry_date <= now:
+                raise ValidationError(
+                    f"Cannot package expired unit {unit.unit_barcode}."
+                )
+        InventoryService.assert_units_tti_cleared(
+            locked_units, action_label="transfer packaging"
+        )
 
         locked_transfer.status = TransferStatus.PACKAGED
         locked_transfer.save(update_fields=["status", "updated_at"])
@@ -883,7 +935,8 @@ class TransferService:
     ) -> TransferDispatch:
         """
         Logs courier custody handover and departure temperature.
-        Enforces state guard and component-specific cold-chain departure temperature limits.
+        Enforces strict PACKAGED state guard, component-specific cold-chain departure limits,
+        and transitions reserved BloodUnit rows to IN_TRANSIT atomically.
         """
         if not container_code or not courier_name:
             raise ValidationError("Shipping container code and courier service name are required.")
@@ -893,9 +946,9 @@ class TransferService:
             .select_related("component_type", "requesting_bank", "supplying_bank")
             .get(id=transfer.id)
         )
-        if locked_transfer.status not in (TransferStatus.PACKAGED, TransferStatus.REQUESTER_CONFIRMED):
+        if locked_transfer.status != TransferStatus.PACKAGED:
             raise ValidationError(
-                f"Transfer must be PACKAGED or REQUESTER_CONFIRMED before dispatch (current: {locked_transfer.status})."
+                f"Transfer must be PACKAGED before dispatch (current: {locked_transfer.status})."
             )
 
         component_code = locked_transfer.component_type.code
@@ -906,6 +959,29 @@ class TransferService:
                 f"Required cold-chain transit range: {expected}."
             )
 
+        now = datetime.now(timezone.utc)
+        items = list(locked_transfer.items.select_related("blood_unit"))
+        if not items:
+            raise ValidationError("Cannot dispatch a transfer with no reserved blood units.")
+        unit_ids = [item.blood_unit_id for item in items]
+        locked_units_map = {
+            u.id: u
+            for u in BloodUnit.objects.select_for_update(of=("self",)).filter(id__in=unit_ids).order_by("id")
+        }
+        for item in items:
+            unit = locked_units_map[item.blood_unit_id]
+            if unit.status != UnitStatus.RESERVED:
+                raise ValidationError(
+                    f"Cannot dispatch unit {unit.unit_barcode}: expected RESERVED status, found {unit.status}."
+                )
+            if unit.expiry_date <= now:
+                raise ValidationError(
+                    f"Cannot dispatch expired unit {unit.unit_barcode}."
+                )
+        InventoryService.assert_units_tti_cleared(
+            list(locked_units_map.values()), action_label="transfer dispatch"
+        )
+
         dispatch, _ = TransferDispatch.objects.update_or_create(
             transfer_request=locked_transfer,
             defaults={
@@ -913,7 +989,7 @@ class TransferService:
                 "courier_service_name": courier_name,
                 "courier_contact": courier_contact,
                 "dispatch_temperature": dispatch_temp,
-                "dispatched_at": datetime.now(timezone.utc),
+                "dispatched_at": now,
                 "is_cold_chain_breached": False
             }
         )
@@ -921,7 +997,25 @@ class TransferService:
         locked_transfer.status = TransferStatus.IN_TRANSIT
         locked_transfer.save(update_fields=["status", "updated_at"])
 
-        locked_transfer.items.all().update(status="IN_TRANSIT")
+        for item in items:
+            unit = locked_units_map[item.blood_unit_id]
+            unit.status = UnitStatus.IN_TRANSIT
+            unit.save(update_fields=["status", "updated_at"])
+            item.status = "IN_TRANSIT"
+            item.save(update_fields=["status", "updated_at"])
+            InventoryAuditLog.objects.create(
+                blood_unit=unit,
+                performed_by=officer,
+                action="TRANSFER_DISPATCHED",
+                previous_status=UnitStatus.RESERVED,
+                new_status=UnitStatus.IN_TRANSIT,
+                reason=f"Dispatched in container {container_code} for transfer {locked_transfer.transfer_number}."
+            )
+
+        for group in set(locked_units_map[item.blood_unit_id].blood_group for item in items):
+            InventoryService.sync_inventory_aggregate(
+                locked_transfer.supplying_bank, group, locked_transfer.component_type
+            )
 
         # Record initial reading
         ColdChainLog.objects.create(
@@ -960,11 +1054,17 @@ class TransferService:
         Records in-transit IoT temperature sensor reading.
         Uses component-specific cold-chain bounds (incl. Cryoprecipitate <= -18.0°C).
         """
+        if temperature is None or not isinstance(temperature, (int, float)) or not math.isfinite(float(temperature)):
+            raise ValidationError("Temperature reading must be a finite numeric value.")
         locked_dispatch = (
             TransferDispatch.objects.select_for_update(of=("self",))
             .select_related("transfer_request__component_type", "transfer_request__requesting_bank")
             .get(id=dispatch.id)
         )
+        if locked_dispatch.transfer_request.status != TransferStatus.IN_TRANSIT:
+            raise ValidationError(
+                f"Cold-chain telemetry can only be logged while transfer is IN_TRANSIT (current: {locked_dispatch.transfer_request.status})."
+            )
         component_code = locked_dispatch.transfer_request.component_type.code
         is_breach = not is_cold_chain_temp_valid(component_code, temperature)
 
@@ -1041,13 +1141,28 @@ class TransferService:
         items = list(locked_transfer.items.select_related("blood_unit"))
         unit_ids = [item.blood_unit_id for item in items]
         locked_units_map = {
-            u.id: u for u in BloodUnit.objects.select_for_update(of=("self",)).filter(id__in=unit_ids)
+            u.id: u
+            for u in BloodUnit.objects.select_for_update(of=("self",)).filter(id__in=unit_ids).order_by("id")
         }
 
         if not is_breach:
             # -----------------------------------------------------------------
             # SUCCESS: COLD-CHAIN MAINTAINED -> ATOMIC INVENTORY TRANSFER
             # -----------------------------------------------------------------
+            for item in items:
+                unit = locked_units_map[item.blood_unit_id]
+                if unit.status != UnitStatus.IN_TRANSIT:
+                    raise ValidationError(
+                        f"Cannot admit unit {unit.unit_barcode}: expected IN_TRANSIT status, found {unit.status}."
+                    )
+                if unit.expiry_date <= now:
+                    raise ValidationError(
+                        f"Cannot admit expired unit {unit.unit_barcode} into inventory."
+                    )
+            InventoryService.assert_units_tti_cleared(
+                list(locked_units_map.values()), action_label="transfer receipt acceptance"
+            )
+
             locked_transfer.status = TransferStatus.DELIVERED_VERIFIED
             locked_transfer.save(update_fields=["status", "updated_at"])
 
@@ -1058,8 +1173,8 @@ class TransferService:
 
                 unit.blood_bank = locked_transfer.requesting_bank
                 unit.status = UnitStatus.AVAILABLE
-                if target_storage_unit:
-                    unit.storage_unit = target_storage_unit
+                # Always reassign storage_unit so old supplying bank FK is never retained.
+                unit.storage_unit = target_storage_unit
                 unit.save(update_fields=["blood_bank", "status", "storage_unit", "updated_at"])
 
                 item.status = "DELIVERED_VERIFIED"
@@ -1110,6 +1225,12 @@ class TransferService:
             # -----------------------------------------------------------------
             # FAILURE: COLD-CHAIN BREACHED -> AUTO-DISCARD AS BIOHAZARD
             # -----------------------------------------------------------------
+            arrival_ok = is_cold_chain_temp_valid(component_code, arrival_temp)
+            breach_desc = (
+                f"cold-chain breached on arrival at {arrival_temp}°C"
+                if not arrival_ok
+                else f"prior in-transit cold-chain breach (arrival reading: {arrival_temp}°C)"
+            )
             locked_transfer.status = TransferStatus.REJECTED_ON_ARRIVAL
             locked_transfer.save(update_fields=["status", "updated_at"])
 
@@ -1121,7 +1242,7 @@ class TransferService:
                 unit.save(update_fields=["status", "updated_at"])
 
                 item.status = "REJECTED_ON_ARRIVAL"
-                item.notes = f"Rejected on arrival: cold-chain breached at {arrival_temp}°C."
+                item.notes = f"Rejected on arrival: {breach_desc}."
                 item.save(update_fields=["status", "notes", "updated_at"])
 
                 DiscardLog.objects.get_or_create(
@@ -1198,14 +1319,31 @@ class TransferService:
         items = list(locked_transfer.items.select_related("blood_unit"))
         unit_ids = [item.blood_unit_id for item in items]
         locked_units_map = {
-            u.id: u for u in BloodUnit.objects.select_for_update(of=("self",)).filter(id__in=unit_ids)
+            u.id: u
+            for u in BloodUnit.objects.select_for_update(of=("self",))
+            .filter(id__in=unit_ids)
+            .order_by("id")
         }
 
-        # Restore any reserved units
+        # Restore any reserved units (expire if past shelf life, hold in QUARANTINE if TTI uncleared)
+        cancel_now = datetime.now(timezone.utc)
         for item in items:
             unit = locked_units_map[item.blood_unit_id]
             if unit.status == UnitStatus.RESERVED:
-                unit.status = UnitStatus.AVAILABLE
+                tti_record = InventoryService.get_locked_tti_record(unit)
+                if unit.expiry_date <= cancel_now:
+                    restored_status = UnitStatus.EXPIRED
+                    release_reason = f"Transfer {locked_transfer.transfer_number} cancelled (expired): {cancellation_reason}."
+                elif tti_record is not None and tti_record.is_cleared_safe:
+                    restored_status = UnitStatus.AVAILABLE
+                    release_reason = f"Transfer {locked_transfer.transfer_number} cancelled: {cancellation_reason}."
+                else:
+                    restored_status = UnitStatus.QUARANTINE
+                    release_reason = (
+                        f"Transfer {locked_transfer.transfer_number} cancelled (held in QUARANTINE: "
+                        f"missing or non-cleared TTI panel): {cancellation_reason}."
+                    )
+                unit.status = restored_status
                 unit.save(update_fields=["status", "updated_at"])
 
                 item.status = "CANCELLED"
@@ -1217,8 +1355,8 @@ class TransferService:
                     performed_by=officer,
                     action="TRANSFER_CANCELLED_RELEASE",
                     previous_status=UnitStatus.RESERVED,
-                    new_status=UnitStatus.AVAILABLE,
-                    reason=f"Transfer {locked_transfer.transfer_number} cancelled: {cancellation_reason}."
+                    new_status=restored_status,
+                    reason=release_reason,
                 )
 
         # Sync aggregates for supplying bank

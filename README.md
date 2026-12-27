@@ -1,7 +1,7 @@
 # Federated Smart Blood Bank
 
 [![Django](https://img.shields.io/badge/Backend-Django%205.x-092E20?logo=django)](https://www.djangoproject.com/)
-[![React](https://img.shields.io/badge/Frontend-React%2018%20+%20Vite-61DAFB?logo=react)](https://react.dev/)
+[![React](https://img.shields.io/badge/Frontend-React%2019%20+%20Vite-61DAFB?logo=react)](https://react.dev/)
 [![PyTorch](https://img.shields.io/badge/ML-PyTorch%202.x-EE4C2C?logo=pytorch)](https://pytorch.org/)
 [![Flower](https://img.shields.io/badge/Federated%20Learning-Flower%20(FedAvg)-FF6F00)](https://flower.ai/)
 [![Explainability](https://img.shields.io/badge/XAI-SHAP-brightgreen)](https://shap.readthedocs.io/)
@@ -31,26 +31,27 @@ federated-smart-blood-bank/
 │   ├── analytics/                  # Reporting, metrics aggregation, inventory audit trails
 │   └── manage.py                   # Django CLI management script
 │
-├── frontend/                       # React 18 Single-Page Application (SPA)
+├── frontend/                       # React 19 Single-Page Application (SPA)
 │   ├── src/                        # React source code (components, hooks, pages, styles)
 │   ├── public/                     # Static assets and icons
-│   ├── package.json                # Frontend dependencies (React, Vite, Tailwind CSS)
+│   ├── package.json                # Frontend dependencies (React 19.3.1, Vite, Tailwind CSS)
 │   ├── vite.config.js              # Vite bundler configuration with Tailwind plugin
 │   └── index.html                  # HTML entry point
 │
 ├── ml/                             # Machine Learning & Demand Forecasting Engine
 │   ├── data/                       # Dataset storage, synthetic generators, consumption logs
-│   ├── preprocessing/              # Lag generation, rolling aggregations, calendar encodings
+│   ├── preprocessing/              # Leak-free train-only imputation, lags, rolling & calendar encodings
 │   ├── models/                     # PyTorch DemandLSTM, DemandGRU, and XGBoost architectures
 │   ├── training/                   # Local training pipelines, Huber Loss, optimizer routines
-│   ├── evaluation/                 # Comparative benchmarks (MAE, RMSE, MAPE)
-│   └── explainability/             # SHAP explainers (waterfall attributions & narrative generation)
+│   ├── evaluation/                 # Comparative benchmarks (MAE, RMSE, WAPE, R²)
+│   └── explainability/             # SHAP TreeExplainer & 256-step Gauss-Legendre Integrated Gradients
 │
-├── federated/                      # Flower (flwr) Federated Learning Framework
-│   ├── server/                     # Central Flower server coordinator & gRPC listener
+├── federated/                      # Flower (flwr 1.44.0) Federated Learning Framework
+│   ├── server/                     # Central Flower server coordinator & SecureAggFlowerServer (gRPC)
 │   ├── clients/                    # Flower NumPyClient instances wrapping local PyTorch training
-│   ├── strategy/                   # Aggregation strategies (FedAvg, FedProx) & metric aggregation
-│   └── simulation/                 # Multi-node workstation simulation harnesses
+│   ├── strategy/                   # WeightedFedAvg aggregation strategy & metric/SecAgg tracking
+│   ├── security/                   # Bonawitz et al. (2017) Secure Aggregation & TLS cert helpers
+│   └── simulation/                 # Multi-node workstation simulation harnesses & history artifacts
 │
 ├── docs/                           # Comprehensive architectural & clinical specifications
 │   ├── PROJECT_REQUIREMENTS.md     # Functional & non-functional requirements
@@ -98,12 +99,42 @@ Independent, self-contained machine learning subsystem:
 - **`training/`**: Executes training loops using Huber Loss (Smooth L1) for outlier robustness.
 - **`explainability/`**: Generates game-theoretic SHAP attributions explaining why specific demand surges are predicted.
 
-### `federated/` (Flower / FedAvg)
-Privacy-preserving federated learning orchestration:
-- **`server/`**: Coordinates federated rounds, samples participating bank nodes, and aggregates parameter weights using Federated Averaging (`FedAvg`).
-- **`clients/`**: Edge client nodes that train local PyTorch models on private local blood bank databases. No raw patient or donor records ever leave the local node.
-- **`strategy/`**: Custom Flower aggregation strategy classes with metric evaluation and convergence tracking.
-- **`simulation/`**: Local workstation multi-client simulation harness for testing collaborative rounds.
+### `federated/` (Flower / WeightedFedAvg + Bonawitz SecAgg)
+Privacy-preserving federated learning orchestration across three blood-bank client processes (`BB-METRO-01`, `BB-HERITAGE-02`, `BB-APEX-03`) communicating with a central Flower `1.44.0` gRPC server:
+- **`server/`**: Coordinates federated rounds using `WeightedFedAvg`, checkpoint versioning/promotion gating, and optional `SecureAggFlowerServer` (`--secure-agg --secagg-threshold 2`).
+- **`clients/`**: Independent client processes (`client_runner.py`, `blood_bank_client.py`) that train local PyTorch models on isolated client CSV partitions. No raw donor or clinical requisition rows leave the local node.
+- **`strategy/`**: `WeightedFedAvg` sample-weighted aggregation, poisoned-update rejection, quorum enforcement, and SecAgg round telemetry tracking. *(Only `WeightedFedAvg` is implemented; `FedProx` is not implemented.)*
+- **`security/`**: Bonawitz et al. (2017) Secure Aggregation (`secure_agg.py`) using ephemeral X25519 ECDH key agreement, HKDF-SHA256 domain separation, AES-256-GCM share envelopes, Shamir `(t, n)` threshold secret sharing over $\mathbb{F}_{2^{127}-1}$, and OpenSSL ChaCha20 fixed-point masking in $\mathbb{Z}_{2^{64}}$ (`Q = 2^24`), with round-ID validation and duplicate-submission rejection. Supports 1-of-3 mid-round client dropout recovery.
+- **`simulation/`**: Local workstation simulation harnesses and recorded history JSON artifacts (`grpc_lstm_history.json`, `federated_lstm_history.json`).
+
+#### Running the 4-Process Flower gRPC Demo (with Optional Secure Aggregation)
+Open four PowerShell terminals from the repository root:
+```powershell
+# Terminal 1 — Flower server (add --secure-agg --secagg-threshold 2 for Bonawitz SecAgg)
+.\venv\Scripts\python.exe -u federated\server\server.py --address 127.0.0.1:8080 --rounds 2 --model lstm --clients 2 --min-available-clients 3 --secure-agg --secagg-threshold 2
+
+# Terminal 2..4 — Three independent blood-bank client processes
+.\venv\Scripts\python.exe -u federated\clients\client_runner.py --bank-id BB-METRO-01 --server 127.0.0.1:8080 --model lstm --secure-agg
+.\venv\Scripts\python.exe -u federated\clients\client_runner.py --bank-id BB-HERITAGE-02 --server 127.0.0.1:8080 --model lstm --secure-agg
+.\venv\Scripts\python.exe -u federated\clients\client_runner.py --bank-id BB-APEX-03 --server 127.0.0.1:8080 --model lstm --secure-agg
+```
+
+#### Verified Experimental Benchmarks (`v20261227_leakfree`, Synthetic Test Split `n = 5,400`)
+
+| Model | Horizon | MAE | RMSE | WAPE (%) | R² | SHA-256 Prefix |
+|---|---:|---:|---:|---:|---:|---|
+| `fedavg_lstm` (r10, best r6) | 7-day direct | `1.487` | `2.936` | `41.10%` | `0.8466` | `6de77829` |
+| `lstm` (centralized) | 7-day direct | `1.498` | `2.566` | `41.40%` | `0.8828` | `00151f65` |
+| `gru` (centralized) | 7-day direct | `1.287` | `2.482` | `35.56%` | `0.8904` | `c17be579` |
+| `xgboost` (MultiOutput) | 7-day direct | `1.294` | `2.520` | `35.77%` | `0.8870` | `47022ffa` |
+| `ma7` (baseline) | 7-day | `1.842` | `3.819` | `50.89%` | `0.7404` | — |
+| `naive_lag1` (baseline) | 7-day | `2.389` | `5.192` | `66.02%` | `0.5203` | — |
+
+**Plain FedAvg vs. Bonawitz SecAgg (4-process loopback, 2 rounds, 2 mini-batches/round, seed `42`):**
+- Wall clock: `15.87 s` vs `16.28 s` (`+0.41 s` / `+2.6%`)
+- Total wire transfer: `3.15 MB` vs `4.72 MB` (`+50.0%`, `uint64` masked vs `float32` upload)
+- Numerical parity: `max |SecAgg - FedAvg| = 1.490e-08`; identical `dW_L2 = [0.4038, 0.39686]` and `test_mae = 4.653`
+- Per-round SecAgg crypto overhead (68,775-param LSTM, 3 clients): `37.74 ms` (`advertise 0.93 ms`, `share 1.97 ms`, `mask 26.70 ms`, `unmask 8.13 ms`)
 
 ---
 
@@ -180,18 +211,36 @@ npm run dev
 ```
 The frontend portal will be accessible at `http://localhost:5173/`.
 
-### 3.6 Running Initialization Sanity Tests
+### 3.6 Running Tests & Static Checks
 From the project root:
 ```powershell
-.\venv\Scripts\python.exe -m unittest tests/test_initialization.py
+# Full Django backend regression suite (includes live 4-process gRPC FedAvg & SecAgg tests)
+.\venv\Scripts\python.exe backend\manage.py test --verbosity=1
+
+# Focused Bonawitz Secure Aggregation tests
+.\venv\Scripts\python.exe backend\manage.py test tests.test_secure_aggregation --verbosity=2
+
+# Frontend unit tests, linter, and production build
+cd frontend
+npm run test
+npx oxlint src
+npm run build
 ```
 
 ---
 
-## 4. Architectural Safety Guardrails
-- **Clinical Decision Support Only:** Machine learning forecasts and transfer candidate rankings are advisory. No blood unit is ever released or transfused without authenticated human review.
-- **vein-to-Vein Traceability:** Every blood unit undergoes immutable audit logging across its complete lifecycle: `COLLECTED` $\rightarrow$ `QUARANTINE` $\rightarrow$ `TESTED_SAFE` $\rightarrow$ `AVAILABLE` $\rightarrow$ `RESERVED` $\rightarrow$ `TRANSFERRED` / `ISSUED` / `DISCARDED`.
-- **Zero Raw Data Transmission:** The federated learning module strictly transmits model weight differentials ($\mathbb{R}^d$) and integer sample counts ($n_k$). Raw donor identities or hospital clinical requisitions never leave their originating node.
+## 4. Architectural Safety Guardrails, Threat Model & Limitations
+- **Clinical Decision Support Only:** Machine learning forecasts and transfer candidate rankings are advisory. No blood unit is ever released or transfused without authenticated human review and fail-closed 5-marker TTI panel clearance.
+- **Vein-to-Vein Traceability:** Every blood unit undergoes immutable audit logging across its lifecycle: `COLLECTED` $\rightarrow$ `QUARANTINE` $\rightarrow$ `TESTED_SAFE` $\rightarrow$ `AVAILABLE` $\rightarrow$ `RESERVED` $\rightarrow$ `TRANSFERRED` / `ISSUED` / `DISCARDED`.
+- **Zero Raw Data Transmission:** Federated learning clients transmit only model parameter updates (or $\mathbb{Z}_{2^{64}}$-masked `uint64` arrays when `--secure-agg` is enabled) and integer sample counts ($n_k$).
+- **Secure Aggregation Threat Model (Honest-but-Curious Server):** Bonawitz et al. (2017) SecAgg hides individual client updates from a passive server and recovers from dropped clients as long as quorum $t$ survives. Round IDs and duplicate masked submissions are strictly validated.
+- **Current Verified Limitations (Not Production-Ready):**
+  - **No PKI identity binding** on ephemeral X25519 keys (does not defend against an actively malicious MITM server).
+  - **No Feldman VSS commitments** on Shamir shares (corrupted shares from malicious clients are not cryptographically detected prior to reconstruction).
+  - **No integrated Differential Privacy (DP-SGD):** `Opacus` exists only as a standalone experiment (`federated/simulation/phase5_privacy_experiments.py`) with collapsed utility (`MAE = 3.922`, `R² = 0.0064`).
+  - **Localhost / loopback FL only:** Verified on `127.0.0.1` using deprecated `fl.server.start_server()` / `fl.client.start_client()` APIs (no WAN deployment, `SuperLink`/`SuperNode`, or native gRPC mTLS enforcement).
+  - **No trained Bi-LSTM or ML expiry predictor:** Active RNNs are unidirectional (`bidirectional=False`); expiry monitoring is rule-based SQL.
+  - **Synthetic benchmark data only:** No real hospital EHR data is present; no field-level DB encryption for donor PII; dev `settings.py` omits DRF throttling.
 
 ---
 

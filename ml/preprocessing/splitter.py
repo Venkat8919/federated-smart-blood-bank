@@ -106,10 +106,12 @@ def save_processed_datasets(
     target_scaler: StandardScaler,
     scale_cols: list,
     binary_cols: list,
-    output_dir: str = "ml/data/processed"
+    output_dir: str = "ml/data/processed",
+    imputer=None,
 ):
     """
-    Saves processed train/val/test splits, feature scalers, and schema metadata JSON.
+    Saves processed train/val/test splits, feature scalers, optional fitted imputer,
+    and schema metadata JSON.
     """
     os.makedirs(output_dir, exist_ok=True)
 
@@ -134,11 +136,25 @@ def save_processed_datasets(
     print(f"Saved feature scaler artifact: {scaler_path}")
     print(f"Saved target scaler artifact: {target_scaler_path}")
 
+    imputer_info = {}
+    if imputer is not None:
+        imputer_path = os.path.join(output_dir, "imputer.pkl")
+        joblib.dump(imputer, imputer_path)
+        print(f"Saved training-only imputer artifact: {imputer_path}")
+        imputer_info = {
+            "imputation_fit_split": "train_only",
+            "imputation_method": "causal_ffill_and_train_grouped_median",
+            "imputation_anti_leakage_certified": True,
+            "imputer_train_rows": getattr(imputer, "fitted_on_rows", None),
+            "imputer_train_date_min": getattr(imputer, "train_date_min", None),
+            "imputer_train_date_max": getattr(imputer, "train_date_max", None),
+        }
+
     # Build metadata dictionary
     feature_list = [c for c in train_df.columns if c not in EXCLUDE_FROM_SCALING and c != "daily_demand_units_scaled"]
     metadata = {
         "dataset_name": "Federated Smart Blood Bank Synthetic Demand Dataset",
-        "version": "1.0.0",
+        "version": "1.1.0" if imputer is not None else "1.0.0",
         "target_variable": "daily_demand_units",
         "target_scaled_variable": "daily_demand_units_scaled",
         "target_mean_train": float(target_scaler.mean_[0]),
@@ -162,6 +178,7 @@ def save_processed_datasets(
         "scaled_continuous_features": scale_cols,
         "binary_and_encoded_features": binary_cols,
         "anti_leakage_certified": True,
+        **imputer_info,
     }
 
     metadata_path = os.path.join(output_dir, "metadata.json")

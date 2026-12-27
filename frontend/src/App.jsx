@@ -1,34 +1,39 @@
-import React from "react";
+import React, { Suspense, lazy } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { ProtectedRoute } from "./components/layout/ProtectedRoute";
 import { AppLayout } from "./components/layout/AppLayout";
+import { LoadingSpinner } from "./components/common/LoadingSpinner";
 import { USER_ROLES } from "./utils/constants";
 
-// Application Pages
-import { LoginPage } from "./pages/LoginPage";
-import { RegisterPage } from "./pages/RegisterPage";
-import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
-import { ResetPasswordPage } from "./pages/ResetPasswordPage";
-import { DashboardPage } from "./pages/DashboardPage";
-import { HospitalManagementPage } from "./pages/HospitalManagementPage";
-import { BloodBankManagementPage } from "./pages/BloodBankManagementPage";
-import { DonorManagementPage } from "./pages/DonorManagementPage";
-import { DonorPortalPage } from "./pages/DonorPortalPage";
-import { ClinicalScreeningPage } from "./pages/ClinicalScreeningPage";
-import { StorageManagementPage } from "./pages/StorageManagementPage";
-import { AdminManagementPage } from "./pages/AdminManagementPage";
-import { ReportsPage } from "./pages/ReportsPage";
-import { DonationRecordsPage } from "./pages/DonationRecordsPage";
-import { BloodInventoryPage } from "./pages/BloodInventoryPage";
-import { BloodRequestsPage } from "./pages/BloodRequestsPage";
-import { InterBankSharingPage } from "./pages/InterBankSharingPage";
-import { TransferTrackingPage } from "./pages/TransferTrackingPage";
-import { DemandPredictionPage } from "./pages/DemandPredictionPage";
-import { FederatedLearningPage } from "./pages/FederatedLearningPage";
-import { ShapExplainabilityPage } from "./pages/ShapExplainabilityPage";
-import { NotificationsPage } from "./pages/NotificationsPage";
-import { UserProfilePage } from "./pages/UserProfilePage";
+// Route-level code splitting (preserves named page exports)
+const lazyPage = (importer, exportName) =>
+  lazy(() => importer().then((mod) => ({ default: mod[exportName] })));
+
+// Application Pages (lazy loaded per route)
+const LoginPage = lazyPage(() => import("./pages/LoginPage"), "LoginPage");
+const RegisterPage = lazyPage(() => import("./pages/RegisterPage"), "RegisterPage");
+const ForgotPasswordPage = lazyPage(() => import("./pages/ForgotPasswordPage"), "ForgotPasswordPage");
+const ResetPasswordPage = lazyPage(() => import("./pages/ResetPasswordPage"), "ResetPasswordPage");
+const DashboardPage = lazyPage(() => import("./pages/DashboardPage"), "DashboardPage");
+const HospitalManagementPage = lazyPage(() => import("./pages/HospitalManagementPage"), "HospitalManagementPage");
+const BloodBankManagementPage = lazyPage(() => import("./pages/BloodBankManagementPage"), "BloodBankManagementPage");
+const DonorManagementPage = lazyPage(() => import("./pages/DonorManagementPage"), "DonorManagementPage");
+const DonorPortalPage = lazyPage(() => import("./pages/DonorPortalPage"), "DonorPortalPage");
+const ClinicalScreeningPage = lazyPage(() => import("./pages/ClinicalScreeningPage"), "ClinicalScreeningPage");
+const StorageManagementPage = lazyPage(() => import("./pages/StorageManagementPage"), "StorageManagementPage");
+const AdminManagementPage = lazyPage(() => import("./pages/AdminManagementPage"), "AdminManagementPage");
+const ReportsPage = lazyPage(() => import("./pages/ReportsPage"), "ReportsPage");
+const DonationRecordsPage = lazyPage(() => import("./pages/DonationRecordsPage"), "DonationRecordsPage");
+const BloodInventoryPage = lazyPage(() => import("./pages/BloodInventoryPage"), "BloodInventoryPage");
+const BloodRequestsPage = lazyPage(() => import("./pages/BloodRequestsPage"), "BloodRequestsPage");
+const InterBankSharingPage = lazyPage(() => import("./pages/InterBankSharingPage"), "InterBankSharingPage");
+const TransferTrackingPage = lazyPage(() => import("./pages/TransferTrackingPage"), "TransferTrackingPage");
+const DemandPredictionPage = lazyPage(() => import("./pages/DemandPredictionPage"), "DemandPredictionPage");
+const FederatedLearningPage = lazyPage(() => import("./pages/FederatedLearningPage"), "FederatedLearningPage");
+const ShapExplainabilityPage = lazyPage(() => import("./pages/ShapExplainabilityPage"), "ShapExplainabilityPage");
+const NotificationsPage = lazyPage(() => import("./pages/NotificationsPage"), "NotificationsPage");
+const UserProfilePage = lazyPage(() => import("./pages/UserProfilePage"), "UserProfilePage");
 
 // Role groups for concise route policies
 const CLINICAL_STAFF = [
@@ -59,6 +64,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <Suspense fallback={<LoadingSpinner fullHeight message="Loading clinical workspace..." />}>
         <Routes>
           {/* Public Authentication Routes */}
           <Route path="/login" element={<LoginPage />} />
@@ -213,6 +219,7 @@ export default function App() {
           {/* Catch-all redirection to root */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </Suspense>
       </AuthProvider>
     </BrowserRouter>
   );

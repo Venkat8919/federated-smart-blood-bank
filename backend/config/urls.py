@@ -2,6 +2,7 @@
 Central URL routing configuration for Federated Smart Blood Bank.
 """
 
+import logging
 from datetime import datetime, timezone
 from django.contrib import admin
 from django.urls import path, include
@@ -38,6 +39,7 @@ from analytics.views import (
     InventoryAuditSummaryViewSet, TransferMetricViewSet, AnalyticsOverviewView,
     GlobalExplainabilityView, IndividualExplainabilityView, ExplainabilityPlotView,
     DemandPredictionView, FederatedLearningStatusView,
+    FederatedModelLifecycleView, FederatedModelRollbackView, FederatedEvaluationView,
     InventoryMonitorRunView, InventoryMonitorStatusView,
     MLModelVersionViewSet, ForecastEvaluationMetricViewSet,
     DemandForecastRecordViewSet, FederatedExperimentRunViewSet,
@@ -98,11 +100,12 @@ def health_check(request):
             row = cursor.fetchone()
             if row and row[0] == 1:
                 db_healthy = True
-    except Exception as e:
-        error_msg = str(e)
+    except Exception:
+        logging.getLogger("smartbloodbank").exception("Health check database ping failed.")
+        error_msg = "Database connection unavailable."
 
     status_code = 200 if db_healthy else 503
-    return JsonResponse({
+    payload = {
         "status": "online" if db_healthy else "degraded",
         "service": "Federated Smart Blood Bank API",
         "version": "1.0.0",
@@ -111,10 +114,12 @@ def health_check(request):
             "connected": db_healthy,
             "error": error_msg,
         },
-        "debug_mode": settings.DEBUG,
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "message": "Django API & PostgreSQL Healthy" if db_healthy else "Database Connection Error"
-    }, status=status_code)
+    }
+    if settings.DEBUG:
+        payload["debug_mode"] = True
+    return JsonResponse(payload, status=status_code)
 
 
 urlpatterns = [
@@ -148,6 +153,9 @@ urlpatterns = [
     # ML Demand Prediction & Federated Learning Endpoints
     path("api/v1/analytics/demand-prediction/", DemandPredictionView.as_view(), name="analytics-demand-prediction"),
     path("api/v1/analytics/federated-learning/", FederatedLearningStatusView.as_view(), name="analytics-federated-learning"),
+    path("api/v1/analytics/fl-models/lifecycle/", FederatedModelLifecycleView.as_view(), name="analytics-fl-lifecycle"),
+    path("api/v1/analytics/fl-models/rollback/", FederatedModelRollbackView.as_view(), name="analytics-fl-rollback"),
+    path("api/v1/analytics/fl-evaluation/", FederatedEvaluationView.as_view(), name="analytics-fl-evaluation"),
 
     # Automated Inventory Monitoring & Alert Endpoints
     path("api/v1/analytics/inventory-monitor/run/", InventoryMonitorRunView.as_view(), name="inventory-monitor-run"),

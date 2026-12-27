@@ -57,18 +57,6 @@ const getTempRangeLabel = (componentCode) => {
   }
 };
 
-const getDefaultTemp = (componentCode) => {
-  switch (componentCode) {
-    case "PLATELET_CONCENTRATE":
-      return "22.0";
-    case "FRESH_FROZEN_PLASMA":
-    case "CRYOPRECIPITATE":
-      return "-20.0";
-    default:
-      return "4.2";
-  }
-};
-
 const CANCELLABLE_STATUSES = [
   "PROPOSED",
   "REQUESTED",
@@ -98,7 +86,7 @@ export const TransferTrackingPage = () => {
   const [approveForm, setApproveForm] = useState({
     units_approved: 1,
     clinical_verification_notes: "",
-    crossmatch_acknowledged: true
+    crossmatch_acknowledged: false
   });
   const [rejectReason, setRejectReason] = useState("");
   const [confirmComments, setConfirmComments] = useState("");
@@ -106,11 +94,11 @@ export const TransferTrackingPage = () => {
     shipping_container_code: "",
     courier_service_name: "",
     courier_contact: "",
-    dispatch_temperature: "4.2"
+    dispatch_temperature: ""
   });
-  const [telemetryTemp, setTelemetryTemp] = useState("4.4");
+  const [telemetryTemp, setTelemetryTemp] = useState("");
   const [verifyForm, setVerifyForm] = useState({
-    arrival_temperature: "4.2",
+    arrival_temperature: "",
     target_storage_unit: "",
     inspection_notes: ""
   });
@@ -144,12 +132,11 @@ export const TransferTrackingPage = () => {
 
   const openModal = (type, trf) => {
     setModalError(null);
-    const defaultT = getDefaultTemp(trf.component_code);
     if (type === "APPROVE") {
       setApproveForm({
         units_approved: trf.units_requested || 1,
         clinical_verification_notes: "",
-        crossmatch_acknowledged: true
+        crossmatch_acknowledged: false
       });
     } else if (type === "REJECT") {
       setRejectReason("");
@@ -160,16 +147,16 @@ export const TransferTrackingPage = () => {
         shipping_container_code: "",
         courier_service_name: "",
         courier_contact: "",
-        dispatch_temperature: defaultT
+        dispatch_temperature: ""
       });
     } else if (type === "TELEMETRY") {
-      setTelemetryTemp(defaultT);
+      setTelemetryTemp("");
     } else if (type === "VERIFY") {
       const reqUnits = storageUnits.filter(
         (su) => String(su.blood_bank) === String(trf.requesting_bank)
       );
       setVerifyForm({
-        arrival_temperature: defaultT,
+        arrival_temperature: "",
         target_storage_unit: reqUnits[0]?.id || "",
         inspection_notes: ""
       });
@@ -376,7 +363,7 @@ export const TransferTrackingPage = () => {
                       </button>
                     )}
 
-                    {isSupplier && ["SUPPLIER_APPROVED", "REQUESTER_CONFIRMED"].includes(trf.status) && (
+                    {isSupplier && trf.status === "REQUESTER_CONFIRMED" && (
                       <button
                         onClick={() => handlePackage(trf)}
                         disabled={submitting}
@@ -386,7 +373,7 @@ export const TransferTrackingPage = () => {
                       </button>
                     )}
 
-                    {isSupplier && ["PACKAGED", "REQUESTER_CONFIRMED"].includes(trf.status) && (
+                    {isSupplier && trf.status === "PACKAGED" && (
                       <button
                         onClick={() => openModal("DISPATCH", trf)}
                         className="inline-flex items-center gap-1 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg transition"
@@ -680,7 +667,7 @@ export const TransferTrackingPage = () => {
             <button type="button" onClick={() => setActiveModal(null)} className="px-4 py-2 text-xs font-semibold text-slate-600 rounded-lg">
               Cancel
             </button>
-            <button type="submit" disabled={submitting} className="px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg disabled:opacity-50">
+            <button type="submit" disabled={submitting || !approveForm.crossmatch_acknowledged} className="px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg disabled:opacity-50">
               {submitting ? "Approving..." : "Authorize & Reserve"}
             </button>
           </div>
@@ -822,6 +809,7 @@ export const TransferTrackingPage = () => {
                 type="number"
                 step="0.1"
                 required
+                placeholder="Enter measured °C"
                 value={dispatchForm.dispatch_temperature}
                 onChange={(e) => setDispatchForm({ ...dispatchForm, dispatch_temperature: e.target.value })}
                 className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg"
@@ -865,6 +853,7 @@ export const TransferTrackingPage = () => {
               type="number"
               step="0.1"
               required
+              placeholder="Enter measured °C"
               value={telemetryTemp}
               onChange={(e) => setTelemetryTemp(e.target.value)}
               className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg"
@@ -922,6 +911,7 @@ export const TransferTrackingPage = () => {
               type="number"
               step="0.1"
               required
+              placeholder="Enter measured °C"
               value={verifyForm.arrival_temperature}
               onChange={(e) => setVerifyForm({ ...verifyForm, arrival_temperature: e.target.value })}
               className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg"

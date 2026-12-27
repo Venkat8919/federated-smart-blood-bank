@@ -6,6 +6,7 @@ and reads exclusively from live PostgreSQL records.
 
 import csv
 import io
+import re
 from datetime import datetime, timezone
 from django.db.models import Q
 from django.http import HttpResponse
@@ -200,7 +201,15 @@ def build_report(report_type: str, user, blood_bank=None, hospital_id=None, is_s
     if report_type == "expired":
         now = datetime.now(timezone.utc)
         qs = BloodUnit.objects.select_related("blood_bank", "component_type").filter(
-            Q(status=UnitStatus.EXPIRED) | Q(expiry_date__lte=now)
+            Q(status=UnitStatus.EXPIRED)
+            | (
+                Q(expiry_date__lte=now)
+                & ~Q(status__in=[
+                    UnitStatus.ISSUED_PATIENT,
+                    UnitStatus.TRANSFERRED,
+                    UnitStatus.DISCARDED_BIOHAZARD,
+                ])
+            )
         )
         if blood_bank:
             qs = qs.filter(blood_bank=blood_bank)
@@ -275,12 +284,31 @@ def build_report(report_type: str, user, blood_bank=None, hospital_id=None, is_s
     return title, columns, rows
 
 
+_NUMERIC_LITERAL_RE = re.compile(r"^[-+]?\d+(?:\.\d+)?$")
+
+
+def sanitize_csv_cell(value):
+    """
+    Neutralizes spreadsheet formula injection (CWE-1236) by prefixing dangerous
+    leading characters (=, +, -, @, tab, CR) with a single quote while preserving
+    plain numeric values.
+    """
+    if isinstance(value, (int, float)) or value is None:
+        return value
+    text = str(value)
+    if text and text[0] in ("=", "+", "-", "@", "\t", "\r"):
+        if not _NUMERIC_LITERAL_RE.match(text.strip()):
+            return f"'{text}"
+    return text
+
+
 def render_csv_response(report_type: str, columns: list[str], rows: list[dict]) -> HttpResponse:
     buffer = io.StringIO()
     writer = csv.DictWriter(buffer, fieldnames=columns, extrasaction="ignore")
     writer.writeheader()
     for row in rows:
-        writer.writerow(row)
+        safe_row = {col: sanitize_csv_cell(row.get(col, "")) for col in columns}
+        writer.writerow(safe_row)
     response = HttpResponse(buffer.getvalue(), content_type="text/csv; charset=utf-8")
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
     response["Content-Disposition"] = f'attachment; filename="smartbloodbank_{report_type}_{stamp}.csv"'

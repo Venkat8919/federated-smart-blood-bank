@@ -1,0 +1,74 @@
+{
+  "generated_at": "2026-12-18T18:30:44.135561+00:00",
+  "dataset_label": "SYNTHETIC_BENCHMARK",
+  "opacus_dp_sgd": {
+    "noise_multiplier": 1.0,
+    "max_grad_norm": 1.0,
+    "delta": 1e-05,
+    "num_rounds": 2,
+    "batches_per_client_round": 80,
+    "batch_size": 64,
+    "note": "Epsilon reported per-round via Opacus RDP accountant (single-round 80-step subsample; full-epoch multi-round composition strictly higher).",
+    "duration_sec": 63.56,
+    "rounds": [
+      {
+        "round": 1,
+        "client_epsilon_single_round": {
+          "BB-METRO-01": 0.1321,
+          "BB-HERITAGE-02": 0.1321,
+          "BB-APEX-03": 0.1321
+        },
+        "global_test_mae": 4.168,
+        "global_test_rmse": 7.495,
+        "global_test_wape": 115.18,
+        "global_test_r2": 0.0002
+      },
+      {
+        "round": 2,
+        "client_epsilon_single_round": {
+          "BB-METRO-01": 0.1321,
+          "BB-HERITAGE-02": 0.1321,
+          "BB-APEX-03": 0.1321
+        },
+        "global_test_mae": 3.922,
+        "global_test_rmse": 7.472,
+        "global_test_wape": 108.37,
+        "global_test_r2": 0.0064
+      }
+    ],
+    "final_test_metrics": {
+      "round": 2,
+      "client_epsilon_single_round": {
+        "BB-METRO-01": 0.1321,
+        "BB-HERITAGE-02": 0.1321,
+        "BB-APEX-03": 0.1321
+      },
+      "global_test_mae": 3.922,
+      "global_test_rmse": 7.472,
+      "global_test_wape": 108.37,
+      "global_test_r2": 0.0064
+    }
+  },
+  "secure_aggregation_prototype": {
+    "num_clients": 3,
+    "mask_scale": 10.0,
+    "max_abs_cancellation_error": 3.9736429924275285e-08,
+    "avg_individual_update_mask_magnitude": 0.00021,
+    "verified_exact_cancellation": true,
+    "limitation": "Honest-but-curious full-participation prototype only; arbitrary dropouts and malicious adversaries require Shamir threshold secret sharing + PKI."
+  },
+  "flower_grpc_tls_loopback": {
+    "address": "127.0.0.1:8097",
+    "transport": "gRPC Server-Authenticated TLS (X.509 CA + SAN)",
+    "server_rc": 0,
+    "client_rcs": [
+      0,
+      0,
+      0
+    ],
+    "duration_sec": 62.58,
+    "verified": true,
+    "mtls_note": "Flower start_server() supports server-auth TLS directly; client-cert enforcement (mTLS) requires an Envoy/Nginx gRPC mTLS proxy or Flower Enterprise/SuperLink auth.",
+    "server_log_tail": "2mINFO \u001b[0m:      \tHistory (metrics, distributed, fit):\n\u001b[92mINFO \u001b[0m:      \t{'total_examples': [(1, 90600)],\n\u001b[92mINFO \u001b[0m:      \t 'total_round_bytes': [(1, 1650600)],\n\u001b[92mINFO \u001b[0m:      \t 'train_loss': [(1, 0.10221)]}\n\u001b[92mINFO \u001b[0m:      \tHistory (metrics, distributed, evaluate):\n\u001b[92mINFO \u001b[0m:      \t{'mae': [(1, 1.922)], 'rmse': [(1, 4.257)], 'wape': [(1, 51.9667)]}\n\u001b[92mINFO \u001b[0m:      \n"
+  }
+}

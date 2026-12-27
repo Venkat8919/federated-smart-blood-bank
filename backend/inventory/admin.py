@@ -53,6 +53,7 @@ class InfectiousTestRecordAdmin(admin.ModelAdmin):
     list_display = ("blood_unit", "overall_safe", "hiv_test", "hbsag_test", "hcv_test", "syphilis_test", "malaria_test", "tested_by")
     list_filter = ("overall_safe", "hiv_test", "hbsag_test")
     search_fields = ("blood_unit__unit_barcode", "tested_by__username")
+    readonly_fields = ("overall_safe", "tested_at")
 
 
 @admin.register(InventoryAuditLog)

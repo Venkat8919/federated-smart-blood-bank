@@ -40,6 +40,11 @@ class BloodBankViewSet(viewsets.ModelViewSet):
             raise PermissionDenied("Only System Administrators may register new blood banks.")
         serializer.save()
 
+    def perform_destroy(self, instance):
+        if not is_system_admin(self.request.user):
+            raise PermissionDenied("Only System Administrators may delete blood banks.")
+        instance.delete()
+
     @action(detail=True, methods=["get"])
     def capacity(self, request, pk=None):
         blood_bank = self.get_object()
@@ -111,7 +116,7 @@ class StorageUnitViewSet(viewsets.ModelViewSet):
         except (InvalidOperation, ValueError):
             return Response({"error": "temperature_c must be a valid number."}, status=status.HTTP_400_BAD_REQUEST)
 
-        if temp_c < Decimal("-90") or temp_c > Decimal("60"):
+        if not temp_c.is_finite() or temp_c < Decimal("-90") or temp_c > Decimal("60"):
             return Response({"error": "temperature_c out of plausible sensor bounds (-90 to 60°C)."}, status=status.HTTP_400_BAD_REQUEST)
 
         is_excursion = temp_c < unit.target_temp_min or temp_c > unit.target_temp_max

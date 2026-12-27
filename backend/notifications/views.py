@@ -44,6 +44,19 @@ class SystemAlertViewSet(viewsets.ModelViewSet):
                 raise PermissionDenied("You may only create alerts for your own blood bank.")
         serializer.save()
 
+    def perform_update(self, serializer):
+        if not is_system_admin(self.request.user):
+            target_bank = serializer.validated_data.get("blood_bank", serializer.instance.blood_bank)
+            caller_bank = user_bank_id(self.request.user)
+            if not caller_bank or str(target_bank.id) != str(caller_bank):
+                raise PermissionDenied("You cannot reassign an alert to another blood bank.")
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if not is_system_admin(self.request.user):
+            raise PermissionDenied("System alerts are audit records and cannot be deleted by bank staff. Use /resolve/.")
+        instance.delete()
+
     @action(detail=True, methods=["post"], permission_classes=[IsBankStaff])
     def resolve(self, request, pk=None):
         alert = self.get_object()

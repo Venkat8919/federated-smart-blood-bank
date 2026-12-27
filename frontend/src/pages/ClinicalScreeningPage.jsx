@@ -263,7 +263,7 @@ export const ClinicalScreeningPage = () => {
                 <tbody>
                   {ttiTests.map((t) => (
                     <tr key={t.id} className="border-b border-slate-100">
-                      <td className="py-2 pr-2 font-semibold">{t.unit_barcode || t.blood_unit}</td>
+                      <td className="py-2 pr-2 font-semibold">{t.unit_barcode || (t.blood_unit ? `Unit ${String(t.blood_unit).slice(0, 8)}` : "Unknown Unit")}</td>
                       <td className="py-2 pr-2">{t.hiv_test}</td>
                       <td className="py-2 pr-2">{t.hbsag_test}</td>
                       <td className="py-2 pr-2">{t.hcv_test}</td>
@@ -293,12 +293,13 @@ export const ClinicalScreeningPage = () => {
               {donors.map((d) => <option key={d.id} value={d.id}>{d.first_name} {d.last_name} ({d.blood_group_display})</option>)}
             </select>
             <div className="grid grid-cols-2 gap-2 text-xs">
-              <input type="number" step="0.1" min="45" placeholder="Weight kg" value={scrForm.weight_kg} onChange={(e) => setScrForm({ ...scrForm, weight_kg: e.target.value })} className="px-2 py-1.5 border border-slate-300 rounded-lg" />
-              <input type="number" step="0.1" min="12" placeholder="Hb g/dL" value={scrForm.hemoglobin_g_dl} onChange={(e) => setScrForm({ ...scrForm, hemoglobin_g_dl: e.target.value })} className="px-2 py-1.5 border border-slate-300 rounded-lg" />
-              <input type="number" placeholder="Systolic BP" value={scrForm.systolic_bp} onChange={(e) => setScrForm({ ...scrForm, systolic_bp: e.target.value })} className="px-2 py-1.5 border border-slate-300 rounded-lg" />
-              <input type="number" placeholder="Diastolic BP" value={scrForm.diastolic_bp} onChange={(e) => setScrForm({ ...scrForm, diastolic_bp: e.target.value })} className="px-2 py-1.5 border border-slate-300 rounded-lg" />
-              <input type="number" placeholder="Pulse bpm" value={scrForm.pulse_rate} onChange={(e) => setScrForm({ ...scrForm, pulse_rate: e.target.value })} className="px-2 py-1.5 border border-slate-300 rounded-lg col-span-2" />
+              <input type="number" step="0.1" min="45" aria-label="Weight in kilograms" placeholder="Weight kg (≥45)" value={scrForm.weight_kg} onChange={(e) => setScrForm({ ...scrForm, weight_kg: e.target.value })} className="px-2 py-1.5 border border-slate-300 rounded-lg" />
+              <input type="number" step="0.1" min="12" aria-label="Hemoglobin in g/dL" placeholder="Hb g/dL (≥12)" value={scrForm.hemoglobin_g_dl} onChange={(e) => setScrForm({ ...scrForm, hemoglobin_g_dl: e.target.value })} className="px-2 py-1.5 border border-slate-300 rounded-lg" />
+              <input type="number" aria-label="Systolic BP in mmHg" placeholder="Systolic BP" value={scrForm.systolic_bp} onChange={(e) => setScrForm({ ...scrForm, systolic_bp: e.target.value })} className="px-2 py-1.5 border border-slate-300 rounded-lg" />
+              <input type="number" aria-label="Diastolic BP in mmHg" placeholder="Diastolic BP" value={scrForm.diastolic_bp} onChange={(e) => setScrForm({ ...scrForm, diastolic_bp: e.target.value })} className="px-2 py-1.5 border border-slate-300 rounded-lg" />
+              <input type="number" aria-label="Pulse rate in bpm" placeholder="Pulse bpm" value={scrForm.pulse_rate} onChange={(e) => setScrForm({ ...scrForm, pulse_rate: e.target.value })} className="px-2 py-1.5 border border-slate-300 rounded-lg col-span-2" />
             </div>
+            <p className="text-[11px] text-slate-500">Backend enforces minimum vitals: weight ≥ 45 kg and Hb ≥ 12.0 g/dL.</p>
             <label className="flex items-center gap-2 text-xs font-semibold">
               <input type="checkbox" checked={scrForm.is_eligible} onChange={(e) => setScrForm({ ...scrForm, is_eligible: e.target.checked })} />
               Clinically Eligible to Donate
@@ -323,7 +324,7 @@ export const ClinicalScreeningPage = () => {
                 <tbody>
                   {screenings.map((s) => (
                     <tr key={s.id} className="border-b border-slate-100">
-                      <td className="py-2 pr-2 font-semibold">{s.donor_name || s.donor}</td>
+                      <td className="py-2 pr-2 font-semibold">{s.donor_name || (s.donor ? `Donor ${String(s.donor).slice(0, 8)}` : "Unknown Donor")}</td>
                       <td className="py-2 pr-2">{s.weight_kg} kg / {s.hemoglobin_g_dl} g/dL</td>
                       <td className="py-2 pr-2">{s.systolic_bp}/{s.diastolic_bp} • {s.pulse_rate}</td>
                       <td className="py-2 pr-2">{s.screened_by_name || "-"}</td>

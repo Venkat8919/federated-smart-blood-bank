@@ -525,8 +525,8 @@ export const DashboardPage = () => {
                     contentStyle={{ backgroundColor: "#0f172a", borderRadius: "8px", color: "#fff", border: "none" }}
                   />
                   <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }} />
-                  <Area type="monotone" dataKey="actual" name="Baseline Reference" stroke="#3b82f6" strokeWidth={2} fillOpacity={1} fill="url(#colorActual)" />
-                  <Area type="monotone" dataKey="lstm" name="Primary Forecast" stroke="#e11d48" strokeWidth={2} strokeDasharray="4 4" fillOpacity={1} fill="url(#colorLstm)" />
+                  <Area type="monotone" dataKey="fedavg_lstm" name="FedAvg LSTM" stroke="#e11d48" strokeWidth={2} fillOpacity={1} fill="url(#colorLstm)" />
+                  <Area type="monotone" dataKey="xgboost" name="XGBoost" stroke="#3b82f6" strokeWidth={2} strokeDasharray="4 4" fillOpacity={1} fill="url(#colorActual)" />
                 </AreaChart>
               </ResponsiveContainer>
             </div>

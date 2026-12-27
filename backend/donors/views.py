@@ -90,9 +90,14 @@ class DonorViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if not is_system_admin(user):
             caller_bank = user_bank_id(user)
+            instance_bank_id = serializer.instance.registered_bank_id
+            if instance_bank_id and str(instance_bank_id) != str(caller_bank):
+                raise PermissionDenied("You cannot modify a donor registered to another blood bank.")
             requested_bank = serializer.validated_data.get("registered_bank", serializer.instance.registered_bank)
             if requested_bank and str(requested_bank.id) != str(caller_bank):
                 raise PermissionDenied("You cannot reassign a donor to another blood bank.")
+            if instance_bank_id is None and requested_bank is not None:
+                raise PermissionDenied("Use the /assign-bank/ workflow to claim an unassigned donor.")
         serializer.save()
 
     @action(detail=True, methods=["post"], url_path="assign-bank", permission_classes=[IsBankAdmin])
@@ -204,7 +209,7 @@ class DonorViewSet(viewsets.ModelViewSet):
                 safety_summary = "PROCESSING"
             elif any(u.status == "DISCARDED_BIOHAZARD" for u in units):
                 safety_summary = "FOLLOW_UP_REQUIRED"
-            elif all(getattr(u, "tti_test", None) and u.tti_test.overall_safe for u in units):
+            elif all(getattr(u, "tti_test", None) and u.tti_test.is_cleared_safe for u in units):
                 safety_summary = "CLEARED"
             else:
                 safety_summary = "SCREENING_IN_PROGRESS"
@@ -285,8 +290,19 @@ class HealthScreeningViewSet(viewsets.ModelViewSet):
         ).distinct()
 
     def perform_create(self, serializer):
-        if not is_system_admin(self.request.user) and not user_bank_id(self.request.user):
-            raise PermissionDenied("Your account is not affiliated with a blood bank.")
+        user = self.request.user
+        if not is_system_admin(user):
+            caller_bank = user_bank_id(user)
+            if not caller_bank:
+                raise PermissionDenied("Your account is not affiliated with a blood bank.")
+            donor = serializer.validated_data.get("donor")
+            donor_in_scope = donor and (
+                str(donor.registered_bank_id) == str(caller_bank)
+                or donor.donations.filter(blood_bank_id=caller_bank).exists()
+                or donor.appointments.filter(blood_bank_id=caller_bank).exists()
+            )
+            if not donor_in_scope:
+                raise PermissionDenied("You may only record health screenings for donors affiliated with your blood bank.")
         screening = serializer.save(screened_by=self.request.user)
         if screening.donor.user:
             NotificationService.notify_user(
@@ -301,6 +317,11 @@ class HealthScreeningViewSet(viewsets.ModelViewSet):
                 related_object_type="HealthScreening",
                 related_object_id=screening.id,
             )
+
+    def perform_update(self, serializer):
+        if "donor" in serializer.validated_data and serializer.validated_data["donor"].id != serializer.instance.donor_id:
+            raise PermissionDenied("Cannot reassign a health screening record to another donor.")
+        serializer.save()
 
 
 class DonationAppointmentViewSet(viewsets.ModelViewSet):
@@ -327,17 +348,35 @@ class DonationAppointmentViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if is_bank_staff(user) and not is_system_admin(user):
             donor = serializer.validated_data.get("donor")
+            if not donor:
+                raise DRFValidationError({"donor": "This field is required when scheduling on behalf of a donor."})
             target_bank = serializer.validated_data.get("blood_bank")
+            camp = serializer.validated_data.get("camp")
             caller_bank = user_bank_id(user)
             if not caller_bank or str(target_bank.id) != str(caller_bank):
                 raise PermissionDenied("You may only schedule appointments for your own blood bank.")
+            if camp and str(camp.blood_bank_id) != str(caller_bank):
+                raise PermissionDenied("Selected camp does not belong to your blood bank.")
+            if donor and donor.registered_bank_id and str(donor.registered_bank_id) != str(caller_bank):
+                raise PermissionDenied("Donor is registered with a different blood bank.")
             appt = serializer.save()
         elif is_system_admin(user):
+            donor = serializer.validated_data.get("donor")
+            if not donor:
+                raise DRFValidationError({"donor": "This field is required when scheduling on behalf of a donor."})
+            target_bank = serializer.validated_data.get("blood_bank")
+            camp = serializer.validated_data.get("camp")
+            if camp and target_bank and camp.blood_bank_id != target_bank.id:
+                raise DRFValidationError({"camp": "Selected camp does not belong to the chosen blood bank."})
             appt = serializer.save()
         else:
             donor = Donor.objects.filter(user=user).first()
             if not donor:
                 raise DRFValidationError({"donor": "Please create your donor profile before booking an appointment."})
+            target_bank = serializer.validated_data.get("blood_bank")
+            camp = serializer.validated_data.get("camp")
+            if camp and target_bank and camp.blood_bank_id != target_bank.id:
+                raise DRFValidationError({"camp": "Selected camp does not belong to the chosen blood bank."})
             eligibility = DonorService.check_donation_eligibility(donor)
             if not eligibility.get("is_eligible"):
                 raise DRFValidationError(
@@ -354,6 +393,28 @@ class DonationAppointmentViewSet(viewsets.ModelViewSet):
             related_object_type="DonationAppointment",
             related_object_id=appt.id,
         )
+
+    def perform_update(self, serializer):
+        instance = serializer.instance
+        user = self.request.user
+        data = serializer.validated_data
+        if instance.status != AppointmentStatus.REQUESTED:
+            raise PermissionDenied("Only REQUESTED appointments can be edited. Use workflow actions instead.")
+        if "donor" in data and data["donor"].id != instance.donor_id:
+            raise PermissionDenied("Cannot reassign an appointment to another donor.")
+        if "blood_bank" in data and data["blood_bank"].id != instance.blood_bank_id:
+            raise PermissionDenied("Cannot reassign an appointment to another blood bank.")
+        if not is_system_admin(user) and not is_bank_staff(user) and instance.donor.user_id != user.id:
+            raise PermissionDenied("You may only update your own appointment.")
+        camp = data.get("camp")
+        if camp and camp.blood_bank_id != instance.blood_bank_id:
+            raise DRFValidationError({"camp": "Selected camp does not belong to the appointment's blood bank."})
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if instance.status in (AppointmentStatus.CONFIRMED, AppointmentStatus.COMPLETED):
+            raise PermissionDenied("Confirmed or completed appointments cannot be deleted. Use /cancel/ instead.")
+        instance.delete()
 
     @action(detail=True, methods=["post"], permission_classes=[IsBankStaff])
     def confirm(self, request, pk=None):

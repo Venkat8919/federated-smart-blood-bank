@@ -3,14 +3,10 @@
  * Zero mock fallbacks; strict error propagation.
  */
 
-import { apiClient, apiRequest, unwrapList } from './client';
+import { apiClient, apiRequest, fetchAllPages } from './client';
 
-export const getBloodBanks = async () => {
-  const data = await apiRequest(
-    () => apiClient.get('/blood-banks/'),
-    'Failed to load blood banks.'
-  );
-  return unwrapList(data);
+export const getBloodBanks = async (params = {}) => {
+  return fetchAllPages('/blood-banks/', { params }, 'Failed to load blood banks.');
 };
 
 export const getBloodBankDetails = async (id) => {
@@ -34,20 +30,16 @@ export const createBloodBank = async (payload) => {
   );
 };
 
-export const getBankLocations = async () => {
-  const data = await apiRequest(
-    () => apiClient.get('/bank-locations/'),
+export const getBankLocations = async (params = {}) => {
+  return fetchAllPages(
+    '/bank-locations/',
+    { params },
     'Failed to load blood bank locations.'
   );
-  return unwrapList(data);
 };
 
-export const getHospitals = async () => {
-  const data = await apiRequest(
-    () => apiClient.get('/hospitals/'),
-    'Failed to load hospitals.'
-  );
-  return unwrapList(data);
+export const getHospitals = async (params = {}) => {
+  return fetchAllPages('/hospitals/', { params }, 'Failed to load hospitals.');
 };
 
 export const createHospital = async (payload) => {
@@ -59,11 +51,7 @@ export const createHospital = async (payload) => {
 
 export const getStorageUnits = async (bankId) => {
   const params = bankId ? { blood_bank: bankId } : {};
-  const data = await apiRequest(
-    () => apiClient.get('/storage-units/', { params }),
-    'Failed to load storage units.'
-  );
-  return unwrapList(data);
+  return fetchAllPages('/storage-units/', { params }, 'Failed to load storage units.');
 };
 
 export const createStorageUnit = async (payload) => {

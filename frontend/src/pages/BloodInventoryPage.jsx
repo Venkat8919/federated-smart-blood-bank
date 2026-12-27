@@ -3,6 +3,7 @@ import { Plus, ShieldCheck, AlertTriangle, Clock, Thermometer } from "lucide-rea
 import { useAuth } from "../context/AuthContext";
 import {
   getInventoryUnits,
+  getAggregates,
   getComponents,
   createBloodUnit,
   sweepExpiredUnits,
@@ -25,6 +26,7 @@ export const BloodInventoryPage = () => {
   const canSweep = isSystemAdmin || isBankAdmin;
 
   const [units, setUnits] = useState([]);
+  const [aggregates, setAggregates] = useState([]);
   const [components, setComponents] = useState([]);
   const [bloodBanks, setBloodBanks] = useState([]);
   const [storageUnits, setStorageUnits] = useState([]);
@@ -60,19 +62,18 @@ export const BloodInventoryPage = () => {
     setLoading(true);
     setError(null);
     try {
-      const [unitsData, compsData] = await Promise.all([
-        getInventoryUnits(),
-        getComponents()
-      ]);
-      setUnits(unitsData);
+      const compsData = await getComponents();
       setComponents(compsData);
 
       if (canMutate) {
-        const [banksData, storageData, donationsData] = await Promise.all([
+        const [unitsData, banksData, storageData, donationsData] = await Promise.all([
+          getInventoryUnits(),
           getBloodBanks(),
           getStorageUnits(),
           getDonations()
         ]);
+        setUnits(unitsData);
+        setAggregates([]);
         setBloodBanks(banksData);
         setStorageUnits(storageData);
         setDonations(donationsData);
@@ -83,6 +84,10 @@ export const BloodInventoryPage = () => {
           donation_record: prev.donation_record || donationsData[0]?.id || "",
           storage_unit: prev.storage_unit || storageData[0]?.id || ""
         }));
+      } else {
+        const aggData = await getAggregates();
+        setUnits([]);
+        setAggregates(aggData);
       }
     } catch (err) {
       setError(err.message || "Failed to load inventory.");
@@ -160,6 +165,19 @@ export const BloodInventoryPage = () => {
     return matchesSearch && matchesGroup && matchesComp && matchesStatus;
   });
 
+  const filteredAggregates = aggregates.filter((a) => {
+    const q = searchQuery.toLowerCase();
+    const matchesSearch =
+      a.blood_bank_name?.toLowerCase().includes(q) ||
+      a.blood_group_display?.toLowerCase().includes(q) ||
+      a.component_name?.toLowerCase().includes(q);
+    const matchesGroup =
+      bloodGroupFilter === "ALL" || a.blood_group === bloodGroupFilter;
+    const matchesComp =
+      componentFilter === "ALL" || String(a.component_type) === componentFilter;
+    return matchesSearch && matchesGroup && matchesComp;
+  });
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -206,7 +224,11 @@ export const BloodInventoryPage = () => {
       <SearchFilterBar
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        searchPlaceholder="Search by barcode, blood group, or component..."
+        searchPlaceholder={
+          canMutate
+            ? "Search by barcode, blood group, or component..."
+            : "Search by blood bank, blood group, or component..."
+        }
         filters={[
           {
             value: bloodGroupFilter,
@@ -224,14 +246,18 @@ export const BloodInventoryPage = () => {
               ...components.map((c) => ({ label: c.name, value: String(c.id) }))
             ]
           },
-          {
-            value: statusFilter,
-            onChange: setStatusFilter,
-            options: [
-              { label: "All Statuses", value: "ALL" },
-              ...Object.entries(BLOOD_UNIT_STATUSES).map(([k, v]) => ({ label: v.label, value: k }))
-            ]
-          }
+          ...(canMutate
+            ? [
+                {
+                  value: statusFilter,
+                  onChange: setStatusFilter,
+                  options: [
+                    { label: "All Statuses", value: "ALL" },
+                    ...Object.entries(BLOOD_UNIT_STATUSES).map(([k, v]) => ({ label: v.label, value: k }))
+                  ]
+                }
+              ]
+            : [])
         ]}
         onReset={() => {
           setSearchQuery("");
@@ -242,7 +268,54 @@ export const BloodInventoryPage = () => {
       />
 
       {loading ? (
-        <LoadingSpinner message="Loading live physical blood inventory..." />
+        <LoadingSpinner message="Loading live blood inventory..." />
+      ) : !canMutate ? (
+        filteredAggregates.length === 0 ? (
+          <EmptyState
+            title="No inventory stock records found"
+            description="Try adjusting your blood group or component filters."
+          />
+        ) : (
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+            <div className="px-5 py-3 bg-sky-50 border-b border-sky-200 text-xs text-sky-900 font-medium">
+              Read-only hospital stock view: showing aggregated availability across blood banks without unit-level barcodes or donor identifiers.
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs text-slate-600">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-semibold uppercase tracking-wider">
+                  <tr>
+                    <th className="px-5 py-3.5">Blood Bank</th>
+                    <th className="px-4 py-3.5">Blood Group</th>
+                    <th className="px-4 py-3.5">Component</th>
+                    <th className="px-4 py-3.5 text-right">Available</th>
+                    <th className="px-4 py-3.5 text-right">Reserved</th>
+                    <th className="px-4 py-3.5 text-right">Quarantine</th>
+                    <th className="px-4 py-3.5 text-right">Expired</th>
+                    <th className="px-4 py-3.5 text-right">Total</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredAggregates.map((row) => (
+                    <tr key={row.id} className="hover:bg-slate-50/80 transition">
+                      <td className="px-5 py-4 font-semibold text-slate-800">{row.blood_bank_name}</td>
+                      <td className="px-4 py-4">
+                        <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-rose-100 text-rose-700 font-black text-xs border border-rose-200">
+                          {row.blood_group_display || row.blood_group}
+                        </span>
+                      </td>
+                      <td className="px-4 py-4 font-medium text-slate-700">{row.component_name}</td>
+                      <td className="px-4 py-4 text-right font-bold text-emerald-700">{row.available_units}</td>
+                      <td className="px-4 py-4 text-right">{row.reserved_units}</td>
+                      <td className="px-4 py-4 text-right">{row.quarantine_units}</td>
+                      <td className="px-4 py-4 text-right">{row.expired_units}</td>
+                      <td className="px-4 py-4 text-right font-semibold text-slate-900">{row.total_units}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )
       ) : filteredUnits.length === 0 ? (
         <EmptyState
           title="No blood units found"
@@ -334,7 +407,7 @@ export const BloodInventoryPage = () => {
                               try {
                                 await discardUnit(unit.id, reason.trim());
                                 setSweepMessage(`Unit ${unit.unit_barcode} discarded and logged.`);
-                                await loadData();
+                                await loadInventory();
                               } catch (err) {
                                 setError(err.message || "Failed to discard blood unit.");
                               }

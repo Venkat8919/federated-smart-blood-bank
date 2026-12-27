@@ -26,6 +26,27 @@ export const getFederatedRounds = async (params = {}) => {
   );
 };
 
+export const getFederatedLifecycle = async () => {
+  return apiRequest(
+    () => apiClient.get('/analytics/fl-models/lifecycle/'),
+    'Failed to load federated model lifecycle history.'
+  );
+};
+
+export const rollbackFederatedModel = async (target, modelType = 'lstm') => {
+  return apiRequest(
+    () => apiClient.post('/analytics/fl-models/rollback/', { target, model_type: modelType }),
+    'Failed to roll back federated model checkpoint.'
+  );
+};
+
+export const getFederatedEvaluation = async (params = {}) => {
+  return apiRequest(
+    () => apiClient.get('/analytics/fl-evaluation/', { params }),
+    'Failed to load federated model evaluation metrics.'
+  );
+};
+
 export const getShapExplanation = async (params = {}) => {
   return apiRequest(
     () => apiClient.get('/analytics/explainability/individual/', { params }),

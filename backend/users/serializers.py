@@ -27,9 +27,12 @@ class UserSerializer(serializers.ModelSerializer):
             "id", "username", "email", "first_name", "last_name",
             "role", "role_display", "blood_bank", "blood_bank_name",
             "hospital", "hospital_name", "phone_number", "is_verified",
-            "is_active", "date_joined"
+            "is_active", "is_superuser", "date_joined"
         ]
-        read_only_fields = ["id", "date_joined", "is_verified", "role", "blood_bank", "hospital"]
+        read_only_fields = [
+            "id", "date_joined", "is_verified", "role",
+            "blood_bank", "hospital", "is_active", "is_superuser"
+        ]
 
 
 class UserRegistrationSerializer(serializers.ModelSerializer):

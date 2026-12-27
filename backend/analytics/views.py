@@ -31,6 +31,10 @@ from analytics.serializers import (
     SHAPExplanationLogSerializer,
     TransferMetricSerializer,
 )
+from analytics.fl_services import (
+    FederatedEvaluationService,
+    FederatedModelLifecycleService,
+)
 from analytics.services import (
     AnalyticsService,
     ExplainabilityService,
@@ -41,6 +45,7 @@ from analytics.reports import REPORT_CATALOG, build_report, render_csv_response
 from common.permissions import (
     IsBankStaff,
     IsClinicalStaff,
+    IsSystemAdmin,
     is_hospital_staff,
     is_system_admin,
     user_bank_id,
@@ -157,9 +162,23 @@ class FederatedExperimentRunViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class SHAPExplanationLogViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = SHAPExplanationLog.objects.all().select_related("model_version")
+    queryset = SHAPExplanationLog.objects.all().select_related("model_version", "created_by")
     serializer_class = SHAPExplanationLogSerializer
     permission_classes = [IsBankStaff]
+
+    def get_queryset(self):
+        from django.db.models import Q
+        qs = super().get_queryset()
+        user = self.request.user
+        if is_system_admin(user):
+            return qs
+        caller_bank_id = user_bank_id(user)
+        if not caller_bank_id:
+            return qs.none()
+        return qs.filter(
+            Q(blood_bank_ref=str(caller_bank_id))
+            | Q(created_by__blood_bank_id=caller_bank_id)
+        )
 
 
 class DSSRecommendationRecordViewSet(viewsets.ReadOnlyModelViewSet):
@@ -194,16 +213,25 @@ class AnalyticsOverviewView(APIView):
 
 class GlobalExplainabilityView(APIView):
     """
-    Returns global feature importance, mean absolute SHAP values, and baseline demand.
+    Returns global feature importance, mean absolute SHAP/IG values, and baseline demand.
     """
     permission_classes = [IsBankStaff]
 
     def get(self, request):
+        model_type = str(request.query_params.get("model_type", "xgboost")).lower().strip()
+        if model_type not in ("xgboost", "xgb", "fedavg_lstm", "lstm", "gru"):
+            return Response(
+                {"error": "Invalid model_type. Choose 'xgboost', 'fedavg_lstm', 'lstm', or 'gru'."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         try:
-            horizon_day = _parse_int(request.query_params.get("horizon_day"), 1, "horizon_day", 1, 30)
+            horizon_day = _parse_int(request.query_params.get("horizon_day"), 1, "horizon_day", 1, 7)
+            data = ExplainabilityService.get_global_importance(
+                horizon_day=horizon_day,
+                model_type=model_type,
+            )
         except ValueError as exc:
             return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-        data = ExplainabilityService.get_global_importance(horizon_day=horizon_day)
         return Response(data)
 
 
@@ -216,6 +244,18 @@ class IndividualExplainabilityView(APIView):
 
     def _process_explanation(self, params: dict, user=None) -> Response:
         blood_bank_id = params.get("blood_bank_id", "BB-METRO-01")
+        if user is not None and not is_system_admin(user):
+            try:
+                parsed_bank_uuid = uuid.UUID(str(blood_bank_id))
+            except (TypeError, ValueError):
+                parsed_bank_uuid = None
+            if parsed_bank_uuid is not None:
+                caller_bank_id = user_bank_id(user)
+                if not caller_bank_id or str(parsed_bank_uuid) != str(caller_bank_id):
+                    return Response(
+                        {"error": "You may only request explanations for your own blood bank."},
+                        status=status.HTTP_403_FORBIDDEN,
+                    )
         blood_group = params.get("blood_group", "O+").replace(" ", "+")
         blood_component = params.get("blood_component", "PRBC")
         model_type = str(params.get("model_type", "xgboost")).lower().strip()
@@ -224,8 +264,15 @@ class IndividualExplainabilityView(APIView):
                 {"error": "Invalid model_type. Choose 'xgboost', 'fedavg_lstm', 'lstm', or 'gru'."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        ig_quadrature = str(params.get("ig_quadrature", "gauss_legendre")).lower().strip()
+        if ig_quadrature not in ("gauss_legendre", "trapezoid", "midpoint", "riemann_right"):
+            return Response(
+                {"error": "Invalid ig_quadrature. Choose 'gauss_legendre', 'trapezoid', 'midpoint', or 'riemann_right'."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         try:
             horizon_day = _parse_int(params.get("horizon_day"), 1, "horizon_day", 1, 7)
+            ig_steps = _parse_int(params.get("ig_steps"), 256, "ig_steps", 16, 1024)
             elective_surgeries = params.get("elective_surgeries")
             if elective_surgeries is not None and elective_surgeries != "":
                 elective_surgeries = _parse_int(elective_surgeries, 0, "elective_surgeries", 0, 500)
@@ -248,6 +295,8 @@ class IndividualExplainabilityView(APIView):
                 dengue_surge=dengue_surge,
                 elective_surgeries=elective_surgeries,
                 model_type=model_type,
+                ig_steps=ig_steps,
+                ig_quadrature=ig_quadrature,
                 user=user,
             )
         except ValueError as exc:
@@ -312,6 +361,49 @@ class FederatedLearningStatusView(APIView):
     def get(self, request):
         data = FederatedLearningStatusService.get_federated_status()
         return Response(data)
+
+
+class FederatedModelLifecycleView(APIView):
+    """
+    Task 3: Returns checkpoint registry, PostgreSQL model versions, and persisted
+    federated experiment history for version comparison and rollback selection.
+    """
+    permission_classes = [IsBankStaff]
+
+    def get(self, request):
+        return Response(FederatedModelLifecycleService.get_lifecycle_overview())
+
+
+class FederatedModelRollbackView(APIView):
+    """
+    Task 3: Admin-only rollback to a verified archived/versioned federated checkpoint.
+    """
+    permission_classes = [IsSystemAdmin]
+
+    def post(self, request):
+        target = request.data.get("target") or request.data.get("version") or request.data.get("sha256")
+        model_type = str(request.data.get("model_type") or "lstm").lower()
+        if not target:
+            return Response({"error": "Missing 'target' checkpoint filename or SHA-256 prefix."}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            res = FederatedModelLifecycleService.rollback_to_checkpoint(str(target), model_type=model_type)
+            return Response(res)
+        except FileNotFoundError as exc:
+            return Response({"error": str(exc)}, status=status.HTTP_404_NOT_FOUND)
+        except ValueError as exc:
+            return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class FederatedEvaluationView(APIView):
+    """
+    Task 4: Returns held-out global vs local vs centralized benchmarks, per-blood-group
+    FedAvg evaluation metrics, and plain-language metric explanations.
+    """
+    permission_classes = [IsBankStaff]
+
+    def get(self, request):
+        include_pg = str(request.query_params.get("per_group", "true")).lower() != "false"
+        return Response(FederatedEvaluationService.get_evaluation_summary(include_per_group=include_pg))
 
 
 class InventoryMonitorRunView(APIView):

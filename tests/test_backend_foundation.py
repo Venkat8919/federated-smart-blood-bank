@@ -311,6 +311,16 @@ class BackendFoundationTestCase(TestCase):
             collection_date=datetime.now(timezone.utc),
             expiry_date=datetime.now(timezone.utc) + timedelta(days=35)
         )
+        InfectiousTestRecord.objects.create(
+            blood_unit=unit,
+            tested_by=self.lab_tech,
+            hiv_test=TestResult.NON_REACTIVE,
+            hbsag_test=TestResult.NON_REACTIVE,
+            hcv_test=TestResult.NON_REACTIVE,
+            syphilis_test=TestResult.NON_REACTIVE,
+            malaria_test=TestResult.NON_REACTIVE,
+            overall_safe=True,
+        )
 
         req = BloodRequisition.objects.create(
             requisition_number="REQ-2026-0001",

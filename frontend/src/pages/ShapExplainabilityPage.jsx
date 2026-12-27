@@ -122,7 +122,10 @@ export const ShapExplainabilityPage = () => {
 
       const [localRes, globalRes] = await Promise.all([
         getShapIndividualExplanation(payload),
-        getShapGlobalImportance({ horizon_day: selectedHorizon })
+        getShapGlobalImportance({
+          horizon_day: selectedHorizon,
+          model_type: selectedModel
+        })
       ]);
 
       setLocalData(localRes);
@@ -203,6 +206,11 @@ export const ShapExplainabilityPage = () => {
   const predictedValue = localData?.predicted_value;
   const netDeviation = localData?.net_deviation;
   const efficiencyVerified = localData?.efficiency_axiom_verified;
+  const efficiencyError = localData?.efficiency_error;
+  const relativeEfficiencyError = localData?.relative_efficiency_error;
+  const integrationSteps = localData?.integration_steps;
+  const quadratureMethod = localData?.quadrature_method;
+  const isIG = localData?.explainer_type === "INTEGRATED_GRADIENTS";
   const topFeatures = localData?.top_features || [];
   const waterfallSteps = localData?.waterfall_steps || [];
   const clinicalNarrative = localData?.clinical_narrative || {};
@@ -404,7 +412,7 @@ export const ShapExplainabilityPage = () => {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
           <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Base Value E[f(x)]
+            {isIG ? "Baseline f(x₀)" : "Base Value E[f(x)]"}
           </span>
           <div className="mt-2 text-3xl font-black text-slate-700">
             {fmtVal(baseValue)}{" "}
@@ -413,7 +421,9 @@ export const ShapExplainabilityPage = () => {
             )}
           </div>
           <p className="mt-1 text-xs text-slate-500">
-            Expected historical mean before feature attributions
+            {isIG
+              ? "Training-mean continuous baseline before path integration"
+              : "Expected historical mean before feature attributions"}
           </p>
         </div>
 
@@ -462,7 +472,7 @@ export const ShapExplainabilityPage = () => {
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
           <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Shapley Efficiency Axiom
+            {isIG ? "IG Completeness Axiom" : "Shapley Efficiency Axiom"}
           </span>
           <div
             className={`mt-2 flex items-center gap-1.5 text-base font-bold ${
@@ -482,8 +492,20 @@ export const ShapExplainabilityPage = () => {
             )}
           </div>
           <p className="mt-1 text-xs text-slate-500 font-mono">
-            E[f(x)] + &Sigma;&phi;<sub>i</sub> = f(x)
+            {efficiencyError !== undefined && efficiencyError !== null
+              ? `err=${Number(efficiencyError) < 1e-3 ? Number(efficiencyError).toExponential(2) : Number(efficiencyError).toFixed(4)} units`
+              : isIG
+              ? "ΣIG = f(x) − f(x₀)"
+              : "E[f(x)] + Σφᵢ = f(x)"}
+            {relativeEfficiencyError !== undefined && relativeEfficiencyError !== null && isIG
+              ? ` (${(Number(relativeEfficiencyError) * 100).toFixed(2)}%)`
+              : ""}
           </p>
+          {isIG && integrationSteps && (
+            <p className="mt-0.5 text-[10px] text-slate-400 font-mono">
+              {quadratureMethod || "gauss_legendre"} · {integrationSteps} steps
+            </p>
+          )}
         </div>
       </div>
 
@@ -739,10 +761,16 @@ export const ShapExplainabilityPage = () => {
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
           <div>
             <h3 className="text-base font-bold text-slate-900">
-              Global Feature Importance Ranking
+              Global Feature Importance Ranking{" "}
+              {globalData?.model_type && (
+                <span className="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 align-middle">
+                  {globalData.model_type} · {globalData.explainer_type}
+                </span>
+              )}
             </h3>
             <p className="text-xs text-slate-500">
-              Mean |SHAP| impact ranking returned for horizon day {selectedHorizon}.
+              Mean |{globalData?.explainer_type === "INTEGRATED_GRADIENTS" ? "IG" : "SHAP"}| impact ranking returned for horizon day {selectedHorizon}
+              {globalData?.sample_size_evaluated ? ` (${globalData.sample_size_evaluated} samples)` : ""}.
             </p>
           </div>
 

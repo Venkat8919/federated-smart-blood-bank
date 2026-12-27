@@ -1,0 +1,115 @@
+{
+  "model_type": "xgboost",
+  "architecture": "MultiOutputRegressor(XGBRegressor)",
+  "training_config": {
+    "n_estimators": 150,
+    "max_depth": 5,
+    "learning_rate": 0.05,
+    "subsample": 0.8,
+    "colsample_bytree": 0.8,
+    "random_state": 42
+  },
+  "train_time_sec": 4.98,
+  "test_metrics_7d": {
+    "mae": 1.294,
+    "rmse": 2.52,
+    "mape_percent": 47.07,
+    "mape_valid_count": 22949,
+    "wape_percent": 35.77,
+    "r2_score": 0.887,
+    "horizon_days": 7,
+    "sample_count": 5400,
+    "per_step_metrics": {
+      "day_1": {
+        "mae": 1.296,
+        "rmse": 2.419,
+        "wape": 35.96,
+        "mape_percent": 47.15,
+        "mape_valid_count": 3296,
+        "r2_score": 0.8922
+      },
+      "day_2": {
+        "mae": 1.268,
+        "rmse": 2.412,
+        "wape": 35.8,
+        "mape_percent": 47.41,
+        "mape_valid_count": 3261,
+        "r2_score": 0.8915
+      },
+      "day_3": {
+        "mae": 1.283,
+        "rmse": 2.421,
+        "wape": 36.11,
+        "mape_percent": 47.22,
+        "mape_valid_count": 3259,
+        "r2_score": 0.891
+      },
+      "day_4": {
+        "mae": 1.282,
+        "rmse": 2.404,
+        "wape": 35.5,
+        "mape_percent": 47.09,
+        "mape_valid_count": 3272,
+        "r2_score": 0.8953
+      },
+      "day_5": {
+        "mae": 1.306,
+        "rmse": 2.648,
+        "wape": 35.42,
+        "mape_percent": 46.77,
+        "mape_valid_count": 3295,
+        "r2_score": 0.8814
+      },
+      "day_6": {
+        "mae": 1.321,
+        "rmse": 2.679,
+        "wape": 35.85,
+        "mape_percent": 46.71,
+        "mape_valid_count": 3293,
+        "r2_score": 0.8782
+      },
+      "day_7": {
+        "mae": 1.305,
+        "rmse": 2.639,
+        "wape": 35.74,
+        "mape_percent": 47.15,
+        "mape_valid_count": 3273,
+        "r2_score": 0.8807
+      }
+    }
+  },
+  "dataset_fingerprint": {
+    "anti_leakage_certified": true,
+    "imputation_fit_split": "train_only",
+    "imputation_anti_leakage_certified": true,
+    "split_counts": {
+      "train": 94920,
+      "val": 18360,
+      "test": 9720
+    },
+    "split_dates": {
+      "train_start": "2024-01-31",
+      "train_end": "2026-03-31",
+      "val_start": "2026-04-01",
+      "val_end": "2026-08-31",
+      "test_start": "2026-09-01",
+      "test_end": "2026-11-20"
+    },
+    "target_mean_train": 3.6224926253687317,
+    "target_std_train": 7.749817350487492,
+    "feature_count": 62,
+    "file_sha256": {
+      "train.csv": "60c4813e28e3bc35bfb257aa264cf2513f0b91480a0ea34c7fb32e7e4d6f4ce6",
+      "val.csv": "8c62b4a831e90fdf0f9df798f5a69803f3ff104d27119bb759de0adc4716796e",
+      "test.csv": "cce6c8424afb92cfbdba5b7d16732ee516c884772a1d4d443ae7cc644cbd722a",
+      "imputer.pkl": "b7e49b72709ce59cbc77155c1b05bd14470153db5385277358790f50a5e116c5",
+      "feature_scaler.pkl": "88b3fd80e24726c356668adc9bbb71c8a1b2054e683c9e557ca02310f14edbcb",
+      "target_scaler.pkl": "c4cd3af7df4ef90b30d90d1b5be77fc228d08cab4663b6f8671c3890220fbcf2"
+    }
+  },
+  "version_file": "xgboost_model_v20261227_leakfree_47022ffa.pkl",
+  "relative_path": "ml/models/checkpoints/versions/xgboost_model_v20261227_leakfree_47022ffa.pkl",
+  "sha256": "47022ffa4c4ac3e4b920651e35429827444442762671415084547a9da038e9e3",
+  "size_bytes": 2653142,
+  "saved_at_utc": "2026-12-27T17:32:03.136946+00:00"
+}

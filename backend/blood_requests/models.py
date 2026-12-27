@@ -128,7 +128,7 @@ class RequisitionAuditEvent(TimeStampedUUIDModel):
     """
     requisition = models.ForeignKey(
         BloodRequisition,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="audit_events",
     )
     actor = models.ForeignKey(

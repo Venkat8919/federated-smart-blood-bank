@@ -11,7 +11,8 @@ from rest_framework.exceptions import PermissionDenied, ValidationError as DRFVa
 from rest_framework.response import Response
 from inventory.models import (
     BloodType, BloodComponentType, BloodUnit, BloodInventory,
-    InfectiousTestRecord, InventoryAuditLog, DiscardLog
+    InfectiousTestRecord, InventoryAuditLog, DiscardLog,
+    CLEARED_TTI_QUERY,
 )
 from inventory.serializers import (
     BloodTypeSerializer, BloodComponentTypeSerializer, BloodUnitSerializer,
@@ -55,7 +56,7 @@ class BloodUnitViewSet(viewsets.ModelViewSet):
     Enforces bank-level tenant isolation, mandatory quarantine intake, and strict state transitions.
     """
     queryset = BloodUnit.objects.all().select_related(
-        "blood_bank", "component_type", "storage_unit", "tti_test"
+        "blood_bank", "component_type", "storage_unit", "tti_test", "tti_test__tested_by"
     )
     serializer_class = BloodUnitSerializer
     permission_classes = [IsBankStaff]
@@ -90,7 +91,7 @@ class BloodUnitViewSet(viewsets.ModelViewSet):
 
         now = datetime.now(timezone.utc)
         if is_avail and is_avail.lower() in ["true", "1"]:
-            qs = qs.filter(status=UnitStatus.AVAILABLE, expiry_date__gt=now)
+            qs = qs.filter(status=UnitStatus.AVAILABLE, expiry_date__gt=now).filter(CLEARED_TTI_QUERY)
 
         if expiring_days:
             try:
@@ -154,6 +155,14 @@ class BloodUnitViewSet(viewsets.ModelViewSet):
             raise DRFValidationError(
                 {"blood_bank": "Direct blood bank reassignment is forbidden. Use the inter-bank transfer workflow."}
             )
+        new_storage = serializer.validated_data.get("storage_unit", serializer.instance.storage_unit)
+        if new_storage and new_storage.blood_bank_id != serializer.instance.blood_bank_id:
+            raise PermissionDenied("Storage unit must belong to the blood unit's owning blood bank.")
+        for immutable_field in ("donation_record", "blood_group", "component_type"):
+            if immutable_field in serializer.validated_data and serializer.validated_data[immutable_field] != getattr(serializer.instance, immutable_field):
+                raise DRFValidationError(
+                    {immutable_field: f"Direct modification of '{immutable_field}' is forbidden."}
+                )
         serializer.save()
 
     def perform_destroy(self, instance):

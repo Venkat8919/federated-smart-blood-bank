@@ -158,12 +158,15 @@ class RequisitionService:
                     f"(Expired on: {locked_unit.expiry_date.strftime('%Y-%m-%d %H:%M')})."
                 )
 
-            # 2. Prevent non-available units from being allocated
+            # 2. Prevent non-available or TTI-uncleared units from being allocated (fail-closed)
             if locked_unit.status != UnitStatus.AVAILABLE:
                 raise ValidationError(
                     f"Unit {locked_unit.unit_barcode} is not in AVAILABLE status "
                     f"(Current status: {locked_unit.get_status_display()})."
                 )
+            InventoryService.assert_unit_tti_cleared(
+                locked_unit, action_label="allocation"
+            )
 
             # 3. Component matching check
             if locked_unit.component_type_id != locked_item.component_type_id:
@@ -332,15 +335,28 @@ class RequisitionService:
             BloodUnit.objects.select_for_update(of=("self",))
             .filter(id__in=unit_ids)
             .select_related("blood_bank", "component_type")
+            .order_by("id")
         )
+        now = datetime.now(timezone.utc)
+        if len(locked_units) != len(set(unit_ids)):
+            raise ValidationError("One or more allocated blood units could not be found for dispatch.")
         for u in locked_units:
-            if u.status == UnitStatus.RESERVED:
-                InventoryService.transition_status(
-                    unit=u,
-                    new_status=UnitStatus.IN_TRANSIT,
-                    performed_by=actor,
-                    reason=f"Dispatched for requisition {req.requisition_number} to {req.hospital.name}.",
+            if u.status != UnitStatus.RESERVED:
+                raise ValidationError(
+                    f"Cannot dispatch unit {u.unit_barcode}: expected RESERVED status, found {u.status}."
                 )
+            if u.expiry_date <= now:
+                raise ValidationError(
+                    f"Cannot dispatch expired blood unit {u.unit_barcode}."
+                )
+        InventoryService.assert_units_tti_cleared(locked_units, action_label="dispatch")
+        for u in locked_units:
+            InventoryService.transition_status(
+                unit=u,
+                new_status=UnitStatus.IN_TRANSIT,
+                performed_by=actor,
+                reason=f"Dispatched for requisition {req.requisition_number} to {req.hospital.name}.",
+            )
         prev = req.status
         req.status = RequisitionStatus.IN_TRANSIT
         req.dispatched_at = datetime.now(timezone.utc)
@@ -382,15 +398,24 @@ class RequisitionService:
             BloodUnit.objects.select_for_update(of=("self",))
             .filter(id__in=unit_ids)
             .select_related("blood_bank", "component_type")
+            .order_by("id")
         )
+        if len(locked_units) != len(set(unit_ids)):
+            raise ValidationError("One or more allocated blood units could not be found for completion.")
         for u in locked_units:
-            if u.status in (UnitStatus.RESERVED, UnitStatus.IN_TRANSIT):
-                InventoryService.transition_status(
-                    unit=u,
-                    new_status=UnitStatus.ISSUED_PATIENT,
-                    performed_by=actor,
-                    reason=f"Delivered and issued for requisition {req.requisition_number} ({req.hospital.name}).",
+            if u.status not in (UnitStatus.RESERVED, UnitStatus.IN_TRANSIT):
+                raise ValidationError(
+                    f"Cannot complete requisition for unit {u.unit_barcode}: "
+                    f"expected RESERVED or IN_TRANSIT status, found {u.status}."
                 )
+        InventoryService.assert_units_tti_cleared(locked_units, action_label="patient release")
+        for u in locked_units:
+            InventoryService.transition_status(
+                unit=u,
+                new_status=UnitStatus.ISSUED_PATIENT,
+                performed_by=actor,
+                reason=f"Delivered and issued for requisition {req.requisition_number} ({req.hospital.name}).",
+            )
         prev = req.status
         req.status = RequisitionStatus.COMPLETED
         req.completed_at = datetime.now(timezone.utc)
@@ -465,15 +490,40 @@ class RequisitionService:
                 BloodUnit.objects.select_for_update(of=("self",))
                 .filter(id__in=unit_ids)
                 .select_related("blood_bank", "component_type")
+                .order_by("id")
             )
+            now = datetime.now(timezone.utc)
             for u in units:
                 if u.status == UnitStatus.RESERVED:
-                    InventoryService.transition_status(
-                        unit=u,
-                        new_status=UnitStatus.AVAILABLE,
-                        performed_by=actor,
-                        reason=reason,
-                    )
+                    tti_record = InventoryService.get_locked_tti_record(u)
+                    if u.expiry_date <= now:
+                        InventoryService.transition_status(
+                            unit=u,
+                            new_status=UnitStatus.EXPIRED,
+                            performed_by=actor,
+                            reason=f"{reason} (Unit expired while reserved.)",
+                        )
+                    elif tti_record is not None and tti_record.is_cleared_safe:
+                        InventoryService.transition_status(
+                            unit=u,
+                            new_status=UnitStatus.AVAILABLE,
+                            performed_by=actor,
+                            reason=reason,
+                        )
+                    else:
+                        u.status = UnitStatus.QUARANTINE
+                        u.save(update_fields=["status", "updated_at"])
+                        InventoryAuditLog.objects.create(
+                            blood_unit=u,
+                            performed_by=actor,
+                            action="TTI_QUARANTINE_HOLD",
+                            previous_status=UnitStatus.RESERVED,
+                            new_status=UnitStatus.QUARANTINE,
+                            reason=f"{reason} (Held in QUARANTINE: missing or non-cleared TTI panel.)",
+                        )
+                        InventoryService.sync_inventory_aggregate(
+                            u.blood_bank, u.blood_group, u.component_type
+                        )
                     released += 1
             item.units_allocated = 0
             item.save(update_fields=["units_allocated", "updated_at"])

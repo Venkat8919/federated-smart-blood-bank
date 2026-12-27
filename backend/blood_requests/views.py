@@ -47,8 +47,13 @@ class CanManageRequisitions(permissions.BasePermission):
 
 
 class BloodRequisitionViewSet(viewsets.ModelViewSet):
-    queryset = BloodRequisition.objects.all().prefetch_related("items__fulfillments").select_related(
-        "hospital", "target_blood_bank", "requested_by"
+    queryset = BloodRequisition.objects.all().prefetch_related(
+        "items__component_type",
+        "items__fulfillments__blood_unit",
+        "items__fulfillments__allocated_by",
+        "audit_events__actor",
+    ).select_related(
+        "hospital", "target_blood_bank", "requested_by", "approved_by"
     )
     serializer_class = BloodRequisitionSerializer
     permission_classes = [CanManageRequisitions]
@@ -96,6 +101,13 @@ class BloodRequisitionViewSet(viewsets.ModelViewSet):
         )
 
     def perform_update(self, serializer):
+        from common.models import RequisitionStatus
+        if serializer.instance.status in (
+            RequisitionStatus.COMPLETED,
+            RequisitionStatus.CANCELLED,
+            RequisitionStatus.REJECTED,
+        ):
+            raise PermissionDenied("Completed, cancelled, or rejected requisitions cannot be modified.")
         user = self.request.user
         if not is_system_admin(user):
             if "hospital" in serializer.validated_data and serializer.validated_data["hospital"].id != serializer.instance.hospital_id:
@@ -106,6 +118,13 @@ class BloodRequisitionViewSet(viewsets.ModelViewSet):
             ):
                 raise DRFValidationError({"target_blood_bank": "Cannot reassign requisition target blood bank."})
         serializer.save()
+
+    def perform_destroy(self, instance):
+        if instance.items.filter(units_allocated__gt=0).exists():
+            raise PermissionDenied("Cannot delete a requisition with allocated blood units. Cancel it first.")
+        if not is_system_admin(self.request.user):
+            raise PermissionDenied("Requisitions are clinical audit records and cannot be deleted. Use /cancel/.")
+        instance.delete()
 
     @action(detail=True, methods=["post"], permission_classes=[IsBankStaff])
     def approve(self, request, pk=None):
@@ -216,6 +235,22 @@ class RequisitionItemViewSet(viewsets.ModelViewSet):
                 if not bank_id or str(req.target_blood_bank_id) != str(bank_id):
                     raise PermissionDenied("You may only add items to your own blood bank's requisitions.")
         serializer.save()
+
+    def perform_update(self, serializer):
+        instance = serializer.instance
+        data = serializer.validated_data
+        if instance.units_allocated > 0:
+            if "units_requested" in data and data["units_requested"] < instance.units_allocated:
+                raise DRFValidationError({"units_requested": "Cannot reduce requested units below allocated count."})
+            for immutable in ("blood_group", "component_type", "requisition"):
+                if immutable in data and data[immutable] != getattr(instance, immutable):
+                    raise DRFValidationError({immutable: f"Cannot change '{immutable}' after units are allocated."})
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if instance.units_allocated > 0:
+            raise PermissionDenied("Cannot delete a requisition item with allocated units.")
+        instance.delete()
 
     @action(detail=True, methods=["post"], permission_classes=[IsBankStaff])
     def allocate_unit(self, request, pk=None):

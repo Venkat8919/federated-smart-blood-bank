@@ -6,6 +6,7 @@ import {
   Bell,
   CheckCircle2,
   XCircle,
+  AlertTriangle,
   RefreshCw,
 } from "lucide-react";
 import {
@@ -64,39 +65,89 @@ export const DonorPortalPage = () => {
     setLoading(true);
     setError(null);
     try {
-      const [campsRes, banksRes, apptRes, notesRes] = await Promise.all([
-        getCamps().catch(() => []),
-        getBloodBanks().catch(() => []),
-        getAppointments().catch(() => []),
-        getMyDonorNotifications().catch(() => ({ results: [] })),
+      const failures = [];
+      const [campsRes, banksRes, apptRes, notesRes] = await Promise.allSettled([
+        getCamps(),
+        getBloodBanks(),
+        getAppointments(),
+        getMyDonorNotifications(),
       ]);
-      setCamps(campsRes);
-      setBanks(banksRes);
-      setAppointments(apptRes);
-      setNotifications(notesRes?.results || []);
-      if (banksRes.length > 0) {
-        setApptForm((p) => ({ ...p, blood_bank: p.blood_bank || banksRes[0].id }));
+
+      if (campsRes.status === "fulfilled") {
+        setCamps(campsRes.value);
+      } else {
+        setCamps([]);
+        failures.push(`camps (${campsRes.reason?.message || "request failed"})`);
+      }
+
+      if (banksRes.status === "fulfilled") {
+        setBanks(banksRes.value);
+        if (banksRes.value.length > 0) {
+          setApptForm((p) => ({ ...p, blood_bank: p.blood_bank || banksRes.value[0].id }));
+        }
+      } else {
+        setBanks([]);
+        failures.push(`blood banks (${banksRes.reason?.message || "request failed"})`);
+      }
+
+      if (apptRes.status === "fulfilled") {
+        setAppointments(apptRes.value);
+      } else {
+        setAppointments([]);
+        failures.push(`appointments (${apptRes.reason?.message || "request failed"})`);
+      }
+
+      if (notesRes.status === "fulfilled") {
+        setNotifications(notesRes.value?.results || []);
+      } else {
+        setNotifications([]);
+        failures.push(`notifications (${notesRes.reason?.message || "request failed"})`);
       }
 
       try {
         const me = await getMyDonorProfile();
         setProfile(me);
         setNeedsProfile(false);
-        const [eligRes, histRes, scrRes] = await Promise.all([
-          getMyEligibility().catch(() => null),
-          getMyDonationHistory().catch(() => ({ results: [] })),
-          getMyScreenings().catch(() => ({ results: [] })),
+        const [eligRes, histRes, scrRes] = await Promise.allSettled([
+          getMyEligibility(),
+          getMyDonationHistory(),
+          getMyScreenings(),
         ]);
-        setEligibility(eligRes);
-        setHistory(histRes?.results || []);
-        setScreenings(scrRes?.results || []);
+
+        if (eligRes.status === "fulfilled") {
+          setEligibility(eligRes.value);
+        } else {
+          setEligibility(null);
+          failures.push(`eligibility (${eligRes.reason?.message || "request failed"})`);
+        }
+
+        if (histRes.status === "fulfilled") {
+          setHistory(histRes.value?.results || []);
+        } else {
+          setHistory([]);
+          failures.push(`donation history (${histRes.reason?.message || "request failed"})`);
+        }
+
+        if (scrRes.status === "fulfilled") {
+          setScreenings(scrRes.value?.results || []);
+        } else {
+          setScreenings([]);
+          failures.push(`screenings (${scrRes.reason?.message || "request failed"})`);
+        }
       } catch (meErr) {
         if (meErr.status === 404) {
           setNeedsProfile(true);
           setProfile(null);
+          setEligibility(null);
+          setHistory([]);
+          setScreenings([]);
         } else {
           throw meErr;
         }
+      }
+
+      if (failures.length > 0) {
+        setError(`Some donor portal sections failed to load: ${failures.join("; ")}.`);
       }
     } catch (err) {
       setError(err.message || "Failed to load donor portal.");
@@ -272,13 +323,19 @@ export const DonorPortalPage = () => {
           <div className="bg-white rounded-2xl border border-slate-200 p-4">
             <div className="text-xs font-semibold text-slate-500 uppercase">Donation Eligibility</div>
             <div className="mt-2 flex items-center gap-2">
-              {eligibility?.is_eligible ? (
+              {eligibility == null ? (
+                <Badge variant="warning"><AlertTriangle className="w-3.5 h-3.5 inline mr-1" />Unavailable</Badge>
+              ) : eligibility.is_eligible ? (
                 <Badge variant="success"><CheckCircle2 className="w-3.5 h-3.5 inline mr-1" />Eligible</Badge>
               ) : (
                 <Badge variant="danger"><XCircle className="w-3.5 h-3.5 inline mr-1" />Deferred</Badge>
               )}
             </div>
-            <div className="text-xs text-slate-500 mt-1">{eligibility?.reason || profile.eligibility_reason}</div>
+            <div className="text-xs text-slate-500 mt-1">
+              {eligibility == null
+                ? "Eligibility check could not be loaded. Refresh or contact your blood bank."
+                : eligibility.reason || profile.eligibility_reason}
+            </div>
           </div>
           <div className="bg-white rounded-2xl border border-slate-200 p-4">
             <div className="text-xs font-semibold text-slate-500 uppercase">Total Donations</div>

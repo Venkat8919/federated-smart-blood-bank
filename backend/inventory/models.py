@@ -3,11 +3,39 @@ Blood Inventory, Component Separation, TTI Screening & Lifecycle Logs
 """
 
 from datetime import datetime, timezone
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.conf import settings
 from common.models import (
     TimeStampedUUIDModel, BloodGroup, ComponentType,
     UnitStatus, TestResult
+)
+
+
+MANDATORY_TTI_FIELDS = (
+    "hiv_test",
+    "hbsag_test",
+    "hcv_test",
+    "syphilis_test",
+    "malaria_test",
+)
+
+POSITIVE_TTI_RESULTS = (
+    TestResult.REACTIVE,
+    TestResult.CONFIRMED_POSITIVE,
+)
+
+# Single source of truth for ORM queries selecting TTI-cleared blood units.
+# Requires a present InfectiousTestRecord with overall_safe=True AND every
+# mandatory marker explicitly confirmed NON_REACTIVE (fail-closed).
+CLEARED_TTI_QUERY = models.Q(
+    tti_test__isnull=False,
+    tti_test__overall_safe=True,
+    tti_test__hiv_test=TestResult.NON_REACTIVE,
+    tti_test__hbsag_test=TestResult.NON_REACTIVE,
+    tti_test__hcv_test=TestResult.NON_REACTIVE,
+    tti_test__syphilis_test=TestResult.NON_REACTIVE,
+    tti_test__malaria_test=TestResult.NON_REACTIVE,
 )
 
 
@@ -113,8 +141,20 @@ class BloodUnit(TimeStampedUUIDModel):
         return self.expiry_date <= datetime.now(timezone.utc)
 
     @property
+    def is_tti_cleared(self) -> bool:
+        try:
+            tti_record = self.tti_test
+        except InfectiousTestRecord.DoesNotExist:
+            return False
+        return tti_record is not None and tti_record.is_cleared_safe
+
+    @property
     def is_allocatable(self) -> bool:
-        return self.status == UnitStatus.AVAILABLE and not self.is_expired
+        return (
+            self.status == UnitStatus.AVAILABLE
+            and not self.is_expired
+            and self.is_tti_cleared
+        )
 
     def __str__(self):
         return f"{self.unit_barcode} | {self.get_blood_group_display()} {self.component_type.name} [{self.get_status_display()}]"
@@ -179,8 +219,76 @@ class InfectiousTestRecord(TimeStampedUUIDModel):
     )
     tested_at = models.DateTimeField(auto_now_add=True)
 
+    @property
+    def has_reactive_marker(self) -> bool:
+        return any(
+            getattr(self, field, None) in POSITIVE_TTI_RESULTS
+            for field in MANDATORY_TTI_FIELDS
+        )
+
+    @property
+    def all_markers_non_reactive(self) -> bool:
+        return all(
+            getattr(self, field, None) == TestResult.NON_REACTIVE
+            for field in MANDATORY_TTI_FIELDS
+        )
+
+    @property
+    def is_cleared_safe(self) -> bool:
+        return bool(self.overall_safe) and self.all_markers_non_reactive
+
+    def get_downgraded_markers(self, existing_record) -> list[str]:
+        downgraded = []
+        for field in MANDATORY_TTI_FIELDS:
+            prev_val = getattr(existing_record, field, None)
+            new_val = getattr(self, field, None)
+            if prev_val == TestResult.CONFIRMED_POSITIVE and new_val != TestResult.CONFIRMED_POSITIVE:
+                downgraded.append(f"{field}: {prev_val} -> {new_val}")
+            elif prev_val == TestResult.REACTIVE and new_val not in POSITIVE_TTI_RESULTS:
+                downgraded.append(f"{field}: {prev_val} -> {new_val}")
+        return downgraded
+
+    def clean(self):
+        invalid_markers = {
+            field: getattr(self, field, None)
+            for field in MANDATORY_TTI_FIELDS
+            if not isinstance(getattr(self, field, None), str)
+            or getattr(self, field, None) not in TestResult.values
+        }
+        if invalid_markers:
+            raise ValidationError(
+                f"Invalid TTI test result value(s): {invalid_markers}. "
+                f"Valid choices: {list(TestResult.values)}"
+            )
+        if not self._state.adding and self.pk:
+            existing = type(self).objects.filter(pk=self.pk).first()
+            if existing:
+                downgraded = self.get_downgraded_markers(existing)
+                if downgraded:
+                    raise ValidationError(
+                        f"Cannot downgrade prior reactive/positive TTI result(s): {', '.join(downgraded)}."
+                    )
+        if not self.all_markers_non_reactive:
+            self.overall_safe = False
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding and self.pk:
+            existing = type(self).objects.filter(pk=self.pk).first()
+            if existing:
+                downgraded = self.get_downgraded_markers(existing)
+                if downgraded:
+                    raise ValidationError(
+                        f"Cannot downgrade prior reactive/positive TTI result(s): {', '.join(downgraded)}."
+                    )
+        if not self.all_markers_non_reactive:
+            self.overall_safe = False
+            update_fields = kwargs.get("update_fields")
+            if update_fields is not None and "overall_safe" not in update_fields:
+                kwargs["update_fields"] = list(update_fields) + ["overall_safe"]
+        super().save(*args, **kwargs)
+
     def __str__(self):
-        verdict = "PASSED SAFE" if self.overall_safe else "UNSAFE / PENDING"
+        verdict = "PASSED SAFE" if self.is_cleared_safe else "UNSAFE / PENDING"
         return f"TTI Panel for {self.blood_unit.unit_barcode}: {verdict}"
 
 
@@ -190,7 +298,7 @@ class InventoryAuditLog(TimeStampedUUIDModel):
     """
     blood_unit = models.ForeignKey(
         BloodUnit,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="audit_logs"
     )
     performed_by = models.ForeignKey(
@@ -220,7 +328,7 @@ class DiscardLog(TimeStampedUUIDModel):
     """
     blood_unit = models.OneToOneField(
         BloodUnit,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="discard_record"
     )
     discarded_by = models.ForeignKey(

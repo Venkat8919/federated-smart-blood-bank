@@ -35,34 +35,43 @@ export const StorageManagementPage = () => {
 
   const [tempForm, setTempForm] = useState({
     storage_unit: "",
-    temperature_c: "4.0",
+    temperature_c: "",
     notes: "",
   });
 
-  const [locForm, setLocForm] = useState({
+  const emptyLocForm = (defaultBankId = "") => ({
     id: null,
-    blood_bank: "",
+    blood_bank: defaultBankId,
+    address_line: "",
     city: "",
     state: "",
+    postal_code: "",
     latitude: "12.9716",
     longitude: "77.5946",
-    service_radius_km: "150.0",
-    max_transit_hours: "4.0",
-    is_sharing_enabled: true,
+    service_radius_km: "150",
+    max_transit_time_hours: "4.0",
+    is_interbank_sharing_enabled: true,
   });
+
+  const [locForm, setLocForm] = useState(emptyLocForm);
 
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [b, u, l] = await Promise.all([
+      const [b, u] = await Promise.all([
         getBloodBanks(),
         getStorageUnits(),
-        getBankLocations().catch(() => []),
       ]);
       setBanks(b);
       setUnits(u);
-      setLocations(l);
+      try {
+        const l = await getBankLocations();
+        setLocations(l);
+      } catch (locErr) {
+        setLocations([]);
+        setError(`Bank locations failed to load: ${locErr.message || "request failed"}.`);
+      }
       if (b.length > 0) {
         setUnitForm((p) => ({ ...p, blood_bank: p.blood_bank || b[0].id }));
         setLocForm((p) => ({ ...p, blood_bank: p.blood_bank || b[0].id }));
@@ -139,13 +148,15 @@ export const StorageManagementPage = () => {
     try {
       const payload = {
         blood_bank: locForm.blood_bank,
-        city: locForm.city,
-        state: locForm.state,
+        address_line: locForm.address_line.trim(),
+        city: locForm.city.trim(),
+        state: locForm.state.trim(),
+        postal_code: locForm.postal_code.trim(),
         latitude: Number(locForm.latitude),
         longitude: Number(locForm.longitude),
-        service_radius_km: Number(locForm.service_radius_km),
-        max_transit_hours: Number(locForm.max_transit_hours),
-        is_sharing_enabled: locForm.is_sharing_enabled,
+        service_radius_km: parseInt(locForm.service_radius_km, 10),
+        max_transit_time_hours: Number(locForm.max_transit_time_hours),
+        is_interbank_sharing_enabled: Boolean(locForm.is_interbank_sharing_enabled),
       };
       if (locForm.id) {
         await updateBankLocation(locForm.id, payload);
@@ -154,8 +165,8 @@ export const StorageManagementPage = () => {
         await createBankLocation(payload);
         setMsg("Location sharing policy created.");
       }
-      setLocForm((p) => ({ ...p, id: null }));
-      loadData();
+      setLocForm(emptyLocForm(banks[0]?.id || ""));
+      await loadData();
     } catch (err) {
       setError(err.message || "Failed to save location policy.");
     }
@@ -280,14 +291,37 @@ export const StorageManagementPage = () => {
           ) : (
             <div className="space-y-2">
               {locations.map((l) => (
-                <div key={l.id} className="p-3 border border-slate-200 rounded-xl flex items-center justify-between text-xs">
+                <div key={l.id} className="p-3 border border-slate-200 rounded-xl flex items-center justify-between text-xs gap-3">
                   <div>
-                    <div className="font-bold text-slate-900">{l.blood_bank_name || l.blood_bank} — {l.city}, {l.state}</div>
-                    <div className="text-slate-500">Coords: ({l.latitude}, {l.longitude}) • Radius: {l.service_radius_km} km • Max Transit: {l.max_transit_hours}h</div>
+                    <div className="font-bold text-slate-900">{l.blood_bank_name || l.blood_bank} — {l.city}, {l.state} {l.postal_code ? `(${l.postal_code})` : ""}</div>
+                    {l.address_line && <div className="text-slate-500">{l.address_line}</div>}
+                    <div className="text-slate-500">Coords: ({l.latitude}, {l.longitude}) • Radius: {l.service_radius_km} km • Max Transit: {l.max_transit_time_hours}h</div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Badge variant={l.is_sharing_enabled ? "success" : "warning"}>{l.is_sharing_enabled ? "Sharing ON" : "Paused"}</Badge>
-                    <button onClick={() => setLocForm({ ...l })} className="px-2 py-1 border border-slate-300 rounded-md">Edit</button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Badge variant={l.is_interbank_sharing_enabled ? "success" : "warning"}>
+                      {l.is_interbank_sharing_enabled ? "Sharing ON" : "Paused"}
+                    </Badge>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setLocForm({
+                          id: l.id,
+                          blood_bank: l.blood_bank,
+                          address_line: l.address_line || "",
+                          city: l.city || "",
+                          state: l.state || "",
+                          postal_code: l.postal_code || "",
+                          latitude: String(l.latitude ?? ""),
+                          longitude: String(l.longitude ?? ""),
+                          service_radius_km: String(l.service_radius_km ?? "150"),
+                          max_transit_time_hours: String(l.max_transit_time_hours ?? "4.0"),
+                          is_interbank_sharing_enabled: Boolean(l.is_interbank_sharing_enabled),
+                        })
+                      }
+                      className="px-2 py-1 border border-slate-300 rounded-md hover:bg-slate-50"
+                    >
+                      Edit
+                    </button>
                   </div>
                 </div>
               ))}
@@ -296,20 +330,33 @@ export const StorageManagementPage = () => {
         </div>
 
         <form onSubmit={handleSaveLocation} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-2.5 text-xs">
-          <h3 className="text-sm font-bold text-slate-900">{locForm.id ? "Edit Location Policy" : "Add Location Policy"}</h3>
-          <select required value={locForm.blood_bank} onChange={(e) => setLocForm({ ...locForm, blood_bank: e.target.value })} className="w-full px-3 py-2 border border-slate-300 rounded-lg">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-slate-900">{locForm.id ? "Edit Location Policy" : "Add Location Policy"}</h3>
+            {locForm.id && (
+              <button
+                type="button"
+                onClick={() => setLocForm(emptyLocForm(banks[0]?.id || ""))}
+                className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 underline"
+              >
+                Cancel Edit
+              </button>
+            )}
+          </div>
+          <select required aria-label="Location Blood Bank" value={locForm.blood_bank} onChange={(e) => setLocForm({ ...locForm, blood_bank: e.target.value })} className="w-full px-3 py-2 border border-slate-300 rounded-lg">
             {banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
+          <input required aria-label="Address Line" placeholder="Address line" value={locForm.address_line} onChange={(e) => setLocForm({ ...locForm, address_line: e.target.value })} className="w-full px-3 py-1.5 border border-slate-300 rounded-lg" />
           <div className="grid grid-cols-2 gap-2">
-            <input placeholder="City" value={locForm.city} onChange={(e) => setLocForm({ ...locForm, city: e.target.value })} className="px-2 py-1.5 border border-slate-300 rounded-lg" />
-            <input placeholder="State" value={locForm.state} onChange={(e) => setLocForm({ ...locForm, state: e.target.value })} className="px-2 py-1.5 border border-slate-300 rounded-lg" />
-            <input type="number" step="0.0001" placeholder="Lat" value={locForm.latitude} onChange={(e) => setLocForm({ ...locForm, latitude: e.target.value })} className="px-2 py-1.5 border border-slate-300 rounded-lg" />
-            <input type="number" step="0.0001" placeholder="Lon" value={locForm.longitude} onChange={(e) => setLocForm({ ...locForm, longitude: e.target.value })} className="px-2 py-1.5 border border-slate-300 rounded-lg" />
-            <input type="number" step="0.1" placeholder="Radius km" value={locForm.service_radius_km} onChange={(e) => setLocForm({ ...locForm, service_radius_km: e.target.value })} className="px-2 py-1.5 border border-slate-300 rounded-lg" />
-            <input type="number" step="0.1" placeholder="Max hrs" value={locForm.max_transit_hours} onChange={(e) => setLocForm({ ...locForm, max_transit_hours: e.target.value })} className="px-2 py-1.5 border border-slate-300 rounded-lg" />
+            <input required aria-label="City" placeholder="City" value={locForm.city} onChange={(e) => setLocForm({ ...locForm, city: e.target.value })} className="px-2 py-1.5 border border-slate-300 rounded-lg" />
+            <input required aria-label="State" placeholder="State" value={locForm.state} onChange={(e) => setLocForm({ ...locForm, state: e.target.value })} className="px-2 py-1.5 border border-slate-300 rounded-lg" />
+            <input required aria-label="Postal Code" placeholder="Postal code" value={locForm.postal_code} onChange={(e) => setLocForm({ ...locForm, postal_code: e.target.value })} className="px-2 py-1.5 border border-slate-300 rounded-lg col-span-2" />
+            <input required aria-label="Latitude" type="number" step="0.000001" placeholder="Lat" value={locForm.latitude} onChange={(e) => setLocForm({ ...locForm, latitude: e.target.value })} className="px-2 py-1.5 border border-slate-300 rounded-lg" />
+            <input required aria-label="Longitude" type="number" step="0.000001" placeholder="Lon" value={locForm.longitude} onChange={(e) => setLocForm({ ...locForm, longitude: e.target.value })} className="px-2 py-1.5 border border-slate-300 rounded-lg" />
+            <input required aria-label="Service Radius km" type="number" min="1" step="1" placeholder="Radius km" value={locForm.service_radius_km} onChange={(e) => setLocForm({ ...locForm, service_radius_km: e.target.value })} className="px-2 py-1.5 border border-slate-300 rounded-lg" />
+            <input required aria-label="Max Transit Time Hours" type="number" min="0.1" step="0.1" placeholder="Max hrs" value={locForm.max_transit_time_hours} onChange={(e) => setLocForm({ ...locForm, max_transit_time_hours: e.target.value })} className="px-2 py-1.5 border border-slate-300 rounded-lg" />
           </div>
           <label className="flex items-center gap-2 font-semibold">
-            <input type="checkbox" checked={locForm.is_sharing_enabled} onChange={(e) => setLocForm({ ...locForm, is_sharing_enabled: e.target.checked })} />
+            <input type="checkbox" checked={locForm.is_interbank_sharing_enabled} onChange={(e) => setLocForm({ ...locForm, is_interbank_sharing_enabled: e.target.checked })} />
             Enable Inter-Bank Sharing
           </label>
           <button type="submit" className="w-full py-2 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-lg">Save Location Policy</button>

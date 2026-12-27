@@ -3,14 +3,10 @@
  * Strictly communicates with Django REST APIs; zero mock fallbacks.
  */
 
-import { apiClient, apiRequest, unwrapList } from './client';
+import { apiClient, apiRequest, fetchAllPages } from './client';
 
 export const getDonors = async (filters = {}) => {
-  const data = await apiRequest(
-    () => apiClient.get('/donors/', { params: filters }),
-    'Failed to load donors.'
-  );
-  return unwrapList(data);
+  return fetchAllPages('/donors/', { params: filters }, 'Failed to load donors.');
 };
 
 export const getMyDonorProfile = async () => {
@@ -70,11 +66,11 @@ export const assignDonorBank = async (donorId, bloodBankId) => {
 };
 
 export const getAppointments = async (filters = {}) => {
-  const data = await apiRequest(
-    () => apiClient.get('/appointments/', { params: filters }),
+  return fetchAllPages(
+    '/appointments/',
+    { params: filters },
     'Failed to load donation appointments.'
   );
-  return unwrapList(data);
 };
 
 export const createAppointment = async (payload) => {
@@ -141,11 +137,11 @@ export const checkEligibility = async (donorId) => {
 };
 
 export const getScreenings = async (filters = {}) => {
-  const data = await apiRequest(
-    () => apiClient.get('/screenings/', { params: filters }),
+  return fetchAllPages(
+    '/screenings/',
+    { params: filters },
     'Failed to load health screenings.'
   );
-  return unwrapList(data);
 };
 
 export const recordScreening = async (screeningData) => {
@@ -155,12 +151,8 @@ export const recordScreening = async (screeningData) => {
   );
 };
 
-export const getCamps = async () => {
-  const data = await apiRequest(
-    () => apiClient.get('/camps/'),
-    'Failed to load donation camps.'
-  );
-  return unwrapList(data);
+export const getCamps = async (filters = {}) => {
+  return fetchAllPages('/camps/', { params: filters }, 'Failed to load donation camps.');
 };
 
 export const createCamp = async (campData) => {
@@ -171,11 +163,11 @@ export const createCamp = async (campData) => {
 };
 
 export const getDonations = async (filters = {}) => {
-  const data = await apiRequest(
-    () => apiClient.get('/donations/', { params: filters }),
+  return fetchAllPages(
+    '/donations/',
+    { params: filters },
     'Failed to load donation records.'
   );
-  return unwrapList(data);
 };
 
 export const createDonation = async (donationData) => {

@@ -410,8 +410,9 @@ class ConcurrencyAndInventoryIntegrityAuditTestCase(TransactionTestCase):
             crossmatch_acknowledged=True
         )
 
-        # Confirm and dispatch
+        # Confirm, package, and dispatch
         TransferService.requester_confirm_transfer(transfer, self.officer_metro)
+        TransferService.package_transfer(transfer, self.officer_heritage)
         dispatch = TransferService.dispatch_transfer(
             transfer=transfer,
             container_code="CONTAINER-COOL-99",

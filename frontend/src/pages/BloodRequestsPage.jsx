@@ -22,11 +22,13 @@ import { EmptyState } from "../components/common/EmptyState";
 import { ErrorAlert } from "../components/common/ErrorAlert";
 import { Badge } from "../components/common/Badge";
 import { BLOOD_GROUPS } from "../utils/constants";
-import { formatDateTime } from "../utils/formatters";
+import { formatDateTime, getBloodGroupDisplay } from "../utils/formatters";
 
 const defaultRequiredBy = () => {
   const dt = new Date(Date.now() + 6 * 3600 * 1000);
-  return dt.toISOString().slice(0, 16);
+  const pad = (n) => String(n).padStart(2, "0");
+  // Local wall-clock format for <input type="datetime-local"> (avoids UTC offset shift)
+  return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
 };
 
 export const BloodRequestsPage = () => {
@@ -119,12 +121,29 @@ export const BloodRequestsPage = () => {
         required_by: new Date(formData.required_by).toISOString()
       };
       const createdReq = await createRequisition(reqPayload);
-      await addItem({
-        requisition: createdReq.id,
-        blood_group: formData.blood_group,
-        component_type: parseInt(formData.component_type, 10),
-        units_requested: parseInt(formData.units_requested, 10)
-      });
+      try {
+        await addItem({
+          requisition: createdReq.id,
+          blood_group: formData.blood_group,
+          component_type: parseInt(formData.component_type, 10),
+          units_requested: parseInt(formData.units_requested, 10)
+        });
+      } catch (itemErr) {
+        // Compensate so an orphan requisition without line items is never left active
+        try {
+          await cancelRequisition(
+            createdReq.id,
+            "Auto-cancelled: initial line item creation failed."
+          );
+        } catch {
+          throw new Error(
+            `Requisition ${createdReq.requisition_number} was created, adding the line item failed (${itemErr.message}), and auto-cancellation also failed. Cancel it manually.`
+          );
+        }
+        throw new Error(
+          `Requisition creation aborted and ${createdReq.requisition_number} cancelled because adding the line item failed: ${itemErr.message}`
+        );
+      }
       setIsCreateModalOpen(false);
       setFormData((prev) => ({
         ...prev,
@@ -242,6 +261,7 @@ export const BloodRequestsPage = () => {
               { label: "Approved", value: "APPROVED" },
               { label: "Partially Allocated", value: "PARTIALLY_ALLOCATED" },
               { label: "Allocated", value: "ALLOCATED" },
+              { label: "Dispatched", value: "DISPATCHED" },
               { label: "In Transit", value: "IN_TRANSIT" },
               { label: "Completed", value: "COMPLETED" },
               { label: "Rejected", value: "REJECTED" },
@@ -371,10 +391,13 @@ export const BloodRequestsPage = () => {
                       <button
                         type="button"
                         onClick={async () => {
-                          const reason = window.prompt(`Cancellation reason for ${req.requisition_number}:`) || "Cancelled by user";
+                          const reason = window.prompt(`Cancellation reason for ${req.requisition_number}:`);
+                          if (reason === null) return;
+                          const trimmedReason = reason.trim();
+                          if (!trimmedReason) return;
                           setError(null); setStatusNotice(null);
                           try {
-                            await cancelRequisition(req.id, reason);
+                            await cancelRequisition(req.id, trimmedReason);
                             setStatusNotice(`Requisition ${req.requisition_number} cancelled.`);
                             await loadData();
                           } catch (err) { setError(err.message); }
@@ -411,7 +434,7 @@ export const BloodRequestsPage = () => {
                       ) : (
                         dssModalData.items.map((it) => (
                           <div key={it.requisition_item_id} className="mt-1">
-                            Shortfall: {it.shortfall_units}x {it.blood_group} {it.component_name} — {it.dss_candidates.length} candidate supplier bank(s)
+                            Shortfall: {it.shortfall_units}x {getBloodGroupDisplay(it.blood_group)} {it.component_name} — {it.dss_candidates.length} candidate supplier bank(s)
                           </div>
                         ))
                       )}
@@ -442,7 +465,9 @@ export const BloodRequestsPage = () => {
                             </div>
                           </div>
 
-                          {canAllocate && !fulfilled && req.status !== "CANCELLED" && req.status !== "COMPLETED" && (
+                          {canAllocate &&
+                            !fulfilled &&
+                            ["PENDING", "APPROVED", "PARTIALLY_ALLOCATED", "ALLOCATED"].includes(req.status) && (
                             <button
                               onClick={() => handleOpenAllocate(req, item)}
                               className="px-3 py-1.5 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg transition shrink-0"

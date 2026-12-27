@@ -21,7 +21,7 @@ from analytics.models import (
 from analytics.services import DemandPredictionService, ExplainabilityService
 from blood_transfers.models import BloodBankLocation, ShortageReport
 from blood_transfers.services import TransferService
-from common.models import BloodGroup, ComponentType, UnitStatus, UrgencyLevel, UserRole
+from common.models import BloodGroup, ComponentType, TestResult, UnitStatus, UrgencyLevel, UserRole
 from donations.models import DonationRecord
 from donors.models import Donor
 from federated.clients.blood_bank_client import BloodBankFlowerClient
@@ -29,7 +29,7 @@ from federated.clients.privacy_verifier import ParameterPrivacyAuditor
 from federated.strategy.weighted_fedavg import WeightedFedAvg
 from flwr.common import Code, FitRes, Status, ndarrays_to_parameters, parameters_to_ndarrays
 from hospitals.models import BloodBank, StorageUnit
-from inventory.models import BloodComponentType, BloodUnit
+from inventory.models import BloodComponentType, BloodUnit, InfectiousTestRecord
 from inventory.monitoring import InventoryMonitoringService
 from ml.evaluation.metrics import compute_mape, compute_r2, evaluate_forecast
 from ml.explainability.lstm_explainer import LSTMIntegratedGradientsExplainer
@@ -124,7 +124,7 @@ class Phase3MLFLSHAPDSSTestCase(TestCase):
             donation_type="VOLUNTARY",
             volume_ml=450,
         )
-        return BloodUnit.objects.create(
+        unit = BloodUnit.objects.create(
             unit_barcode=f"P3U-{uuid.uuid4().hex[:8]}",
             donation_record=don,
             blood_bank=bank,
@@ -136,6 +136,16 @@ class Phase3MLFLSHAPDSSTestCase(TestCase):
             collection_date=self.now - timedelta(days=1),
             expiry_date=self.now + timedelta(days=days),
         )
+        InfectiousTestRecord.objects.create(
+            blood_unit=unit,
+            hiv_test=TestResult.NON_REACTIVE,
+            hbsag_test=TestResult.NON_REACTIVE,
+            hcv_test=TestResult.NON_REACTIVE,
+            syphilis_test=TestResult.NON_REACTIVE,
+            malaria_test=TestResult.NON_REACTIVE,
+            overall_safe=True,
+        )
+        return unit
 
     def test_all_checkpoints_load_with_sha256_and_gru_alignment(self):
         predictor = BloodDemandPredictor()
@@ -450,7 +460,7 @@ class Phase3MLFLSHAPDSSTestCase(TestCase):
             donation_type="VOLUNTARY",
             volume_ml=450,
         )
-        BloodUnit.objects.bulk_create([
+        created_units = BloodUnit.objects.bulk_create([
             BloodUnit(
                 unit_barcode=f"P3B-{i}-{uuid.uuid4().hex[:6]}",
                 donation_record=bulk_don,
@@ -464,6 +474,18 @@ class Phase3MLFLSHAPDSSTestCase(TestCase):
                 expiry_date=self.now + timedelta(days=30),
             )
             for i in range(fc_needed)
+        ])
+        InfectiousTestRecord.objects.bulk_create([
+            InfectiousTestRecord(
+                blood_unit=u,
+                hiv_test=TestResult.NON_REACTIVE,
+                hbsag_test=TestResult.NON_REACTIVE,
+                hcv_test=TestResult.NON_REACTIVE,
+                syphilis_test=TestResult.NON_REACTIVE,
+                malaria_test=TestResult.NON_REACTIVE,
+                overall_safe=True,
+            )
+            for u in created_units
         ])
         InventoryMonitoringService.run_full_monitoring_cycle(blood_bank=self.bank_a)
         self.assertFalse(

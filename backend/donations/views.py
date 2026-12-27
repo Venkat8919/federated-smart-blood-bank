@@ -66,6 +66,9 @@ class DonationRecordViewSet(viewsets.ModelViewSet):
             caller_bank = user_bank_id(self.request.user)
             if not caller_bank or str(target_bank.id) != str(caller_bank):
                 raise PermissionDenied("You may only record donations for your own blood bank.")
+        camp = data.get("camp")
+        if camp and camp.blood_bank_id != target_bank.id:
+            raise PermissionDenied("Selected camp does not belong to the collecting blood bank.")
 
         serializer.instance = DonationService.process_phlebotomy_intake(
             donor=data["donor"],
@@ -73,6 +76,19 @@ class DonationRecordViewSet(viewsets.ModelViewSet):
             phlebotomist=self.request.user,
             volume_ml=data["volume_ml"],
             donation_number=data["donation_number"],
-            camp=data.get("camp"),
+            camp=camp,
             donation_type=data.get("donation_type", "VOLUNTARY"),
         )
+
+    def perform_update(self, serializer):
+        instance = serializer.instance
+        data = serializer.validated_data
+        for field in ("donor", "blood_bank", "phlebotomist", "donation_number", "volume_ml"):
+            if field in data and data[field] != getattr(instance, field):
+                raise PermissionDenied(f"Direct modification of '{field}' on a donation record is forbidden.")
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if not is_system_admin(self.request.user):
+            raise PermissionDenied("Donation records are clinical audit trails and cannot be deleted by bank staff.")
+        instance.delete()

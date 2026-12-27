@@ -27,13 +27,14 @@ from common.models import (
     BloodGroup,
     ComponentType,
     RequisitionStatus,
+    TestResult,
     UnitStatus,
     UserRole,
 )
 from donations.models import DonationCamp, DonationRecord
 from donors.models import AppointmentStatus, DonationAppointment, Donor, HealthScreening
 from hospitals.models import BloodBank, Hospital, StorageUnit
-from inventory.models import BloodComponentType, BloodUnit, DiscardLog
+from inventory.models import BloodComponentType, BloodUnit, DiscardLog, InfectiousTestRecord
 from notifications.models import NotificationDeliveryStatus, SystemAlert, UserNotification
 from users.models import CustomUser
 from users.services import UserService
@@ -155,7 +156,7 @@ class Phase4WorkflowTests(TestCase):
             volume_ml=450,
             donation_type="VOLUNTARY",
         )
-        return BloodUnit.objects.create(
+        unit = BloodUnit.objects.create(
             unit_barcode=barcode,
             donation_record=donation,
             blood_bank=bank,
@@ -167,6 +168,17 @@ class Phase4WorkflowTests(TestCase):
             collection_date=now - timedelta(days=2),
             expiry_date=now + timedelta(days=days_until_expiry),
         )
+        InfectiousTestRecord.objects.create(
+            blood_unit=unit,
+            tested_by=self.staff_a if bank == self.bank_a else self.staff_b,
+            hiv_test=TestResult.NON_REACTIVE,
+            hbsag_test=TestResult.NON_REACTIVE,
+            hcv_test=TestResult.NON_REACTIVE,
+            syphilis_test=TestResult.NON_REACTIVE,
+            malaria_test=TestResult.NON_REACTIVE,
+            overall_safe=True,
+        )
+        return unit
 
     def test_donor_registered_bank_isolation_and_assign_workflow(self):
         legacy_unassigned = Donor.objects.create(

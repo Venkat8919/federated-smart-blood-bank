@@ -41,8 +41,8 @@ class DonationRecordSerializer(serializers.ModelSerializer):
         if any(u.status == UnitStatus.DISCARDED_BIOHAZARD for u in units):
             return "REACTIVE_DISCARDED"
         tti_records = [getattr(u, "tti_test", None) for u in units]
-        if any(t is not None and not t.overall_safe for t in tti_records):
+        if any(t is not None and not t.is_cleared_safe for t in tti_records):
             return "REACTIVE_OR_UNSAFE"
-        if all(t is not None and t.overall_safe for t in tti_records):
+        if all(t is not None and t.is_cleared_safe for t in tti_records):
             return "CLEARED_SAFE"
         return "QUARANTINE_PENDING"

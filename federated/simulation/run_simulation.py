@@ -30,7 +30,7 @@ from flwr.common import (
     ndarrays_to_parameters,
     parameters_to_ndarrays
 )
-from federated.clients.blood_bank_client import create_client
+from federated.clients.blood_bank_client import create_client, set_reproducible_seed
 from federated.clients.privacy_verifier import ParameterPrivacyAuditor
 from federated.strategy.weighted_fedavg import WeightedFedAvg
 from federated.server.server import FederatedServerCoordinator
@@ -48,9 +48,11 @@ def run_federated_simulation(
     num_rounds: int = 10,
     local_epochs: int = 2,
     lr: float = 1e-3,
+    seed: int = 42,
     output_dir: str = "federated/simulation",
     checkpoint_dir: str = "federated/checkpoints"
 ) -> Dict[str, Any]:
+    set_reproducible_seed(seed)
     print("=" * 80)
     print(f"STARTING FEDERATED LEARNING SIMULATION (Flower FedAvg, {model_type.upper()})")
     print(f"Rounds: {num_rounds} | Local Epochs/Round: {local_epochs} | Participating Blood Banks: {len(CLIENT_SPECS)}")
@@ -87,13 +89,17 @@ def run_federated_simulation(
         min_available_clients=len(clients),
         initial_parameters=initial_parameters,
         local_epochs=local_epochs,
-        client_lr=lr
+        client_lr=lr,
+        seed=seed,
     )
 
     current_parameters = initial_parameters
     sim_start_time = time.time()
 
     round_logs = []
+    best_val_mae = float("inf")
+    best_round = 0
+    best_ndarrays = None
 
     # 5. Multi-Round Federated Orchestration
     for server_round in range(1, num_rounds + 1):
@@ -104,7 +110,12 @@ def run_federated_simulation(
         fit_results = []
         raw_ndarrays = parameters_to_ndarrays(current_parameters)
 
-        fit_config = {"local_epochs": local_epochs, "lr": lr, "server_round": server_round}
+        fit_config = {
+            "local_epochs": local_epochs,
+            "lr": lr,
+            "server_round": server_round,
+            "seed": seed,
+        }
 
         for client in clients:
             updated_ndarrays, num_samples, fit_metrics = client.fit(raw_ndarrays, fit_config)
@@ -179,6 +190,11 @@ def run_federated_simulation(
         }
         round_logs.append(round_entry)
 
+        if round_entry["fed_val_mae"] < best_val_mae:
+            best_val_mae = round_entry["fed_val_mae"]
+            best_round = server_round
+            best_ndarrays = [arr.copy() for arr in updated_global_ndarrays]
+
         print(
             f"--> Round {server_round:02d} Summary: "
             f"Train Loss: {round_entry['train_loss']:.4f} | "
@@ -194,24 +210,45 @@ def run_federated_simulation(
     print(f"Total Cumulative Network Bandwidth: {strategy.total_communication_bytes / (1024 * 1024):.2f} MB")
     print("=" * 80)
 
-    # 6. Save Global Checkpoint and Run Artifacts
+    # 6. Restore best validation round, evaluate on holdout test set, and save through promotion gate
+    if best_ndarrays is not None:
+        server.set_global_weights_from_ndarrays(best_ndarrays)
+        selected_round = best_round
+    else:
+        selected_round = num_rounds
+
     final_test_metrics = server.evaluate_global_model()
     checkpoint_file = f"global_fedavg_{model_type}.pt"
     server.save_global_checkpoint(
-        server_round=num_rounds,
+        server_round=selected_round,
         metrics=final_test_metrics,
-        filename=checkpoint_file
+        filename=checkpoint_file,
+        total_rounds=num_rounds,
+        provenance={
+            "source": "run_federated_simulation",
+            "num_rounds_configured": num_rounds,
+            "selected_round_criterion": "lowest_fed_val_mae",
+            "selected_round": selected_round,
+            "selected_fed_val_mae": round(best_val_mae, 4) if best_ndarrays is not None else None,
+            "local_epochs": local_epochs,
+            "lr": lr,
+            "seed": seed,
+            "clients": [c.client_id for c in clients],
+        },
     )
+    save_result = server.last_save_result or {}
 
     simulation_results = {
         "model_type": model_type,
         "num_rounds": num_rounds,
         "local_epochs": local_epochs,
         "clients": [c.client_id for c in clients],
+        "selected_round": selected_round,
         "total_duration_seconds": total_sim_time,
         "total_communication_bytes": strategy.total_communication_bytes,
         "total_communication_mb": round(strategy.total_communication_bytes / (1024 * 1024), 2),
         "final_global_test_metrics": final_test_metrics,
+        "checkpoint_save_result": save_result,
         "history": round_logs
     }
 
@@ -230,11 +267,13 @@ if __name__ == "__main__":
     parser.add_argument("--rounds", type=int, default=10, help="Number of federated communication rounds")
     parser.add_argument("--local-epochs", type=int, default=2, help="Number of local epochs per round")
     parser.add_argument("--lr", type=float, default=1e-3, help="Client learning rate")
+    parser.add_argument("--seed", type=int, default=42, help="Reproducibility seed")
     args = parser.parse_args()
 
     run_federated_simulation(
         model_type=args.model,
         num_rounds=args.rounds,
         local_epochs=args.local_epochs,
-        lr=args.lr
+        lr=args.lr,
+        seed=args.seed,
     )

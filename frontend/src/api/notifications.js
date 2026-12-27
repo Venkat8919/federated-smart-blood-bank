@@ -3,14 +3,10 @@
  * Zero mock fallbacks; errors propagate cleanly to the UI.
  */
 
-import { apiClient, apiRequest, unwrapList } from './client';
+import { apiClient, apiRequest, fetchAllPages } from './client';
 
 export const getNotifications = async (params = {}) => {
-  const data = await apiRequest(
-    () => apiClient.get('/alerts/', { params }),
-    'Failed to load system alerts.'
-  );
-  return unwrapList(data);
+  return fetchAllPages('/alerts/', { params }, 'Failed to load system alerts.');
 };
 
 export const resolveNotification = async (id) => {
@@ -21,11 +17,11 @@ export const resolveNotification = async (id) => {
 };
 
 export const getUserNotifications = async (params = {}) => {
-  const data = await apiRequest(
-    () => apiClient.get('/user-notifications/', { params }),
+  return fetchAllPages(
+    '/user-notifications/',
+    { params },
     'Failed to load personal notifications.'
   );
-  return unwrapList(data);
 };
 
 export const getNotificationChannelStatus = async () => {

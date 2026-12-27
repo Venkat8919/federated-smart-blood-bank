@@ -4,14 +4,14 @@
  * Zero mock fallbacks; errors propagate cleanly.
  */
 
-import { apiClient, apiRequest, unwrapList } from './client';
+import { apiClient, apiRequest, fetchAllPages } from './client';
 
 export const getRequisitions = async (filters = {}) => {
-  const data = await apiRequest(
-    () => apiClient.get('/requisitions/', { params: filters }),
+  return fetchAllPages(
+    '/requisitions/',
+    { params: filters },
     'Failed to load blood requisitions.'
   );
-  return unwrapList(data);
 };
 
 export const getRequisitionDetails = async (id) => {

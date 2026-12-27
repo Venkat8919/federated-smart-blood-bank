@@ -3,30 +3,22 @@
  * Zero mock fallbacks; strict error propagation.
  */
 
-import { apiClient, apiRequest, unwrapList } from './client';
+import { apiClient, apiRequest, fetchAllPages } from './client';
 
 export const getComponents = async () => {
-  const data = await apiRequest(
-    () => apiClient.get('/components/'),
-    'Failed to load blood component types.'
-  );
-  return unwrapList(data);
+  return fetchAllPages('/components/', {}, 'Failed to load blood component types.');
 };
 
 export const getBloodTypes = async () => {
-  const data = await apiRequest(
-    () => apiClient.get('/blood-types/'),
-    'Failed to load blood types.'
-  );
-  return unwrapList(data);
+  return fetchAllPages('/blood-types/', {}, 'Failed to load blood types.');
 };
 
 export const getInventoryUnits = async (filters = {}) => {
-  const data = await apiRequest(
-    () => apiClient.get('/inventory/', { params: filters }),
+  return fetchAllPages(
+    '/inventory/',
+    { params: filters },
     'Failed to load blood inventory units.'
   );
-  return unwrapList(data);
 };
 
 export const getUnitDetails = async (id) => {
@@ -58,11 +50,11 @@ export const discardUnit = async (unitId, reason, disposalMethod = 'BIOHAZARD_IN
 };
 
 export const getTtiTests = async (filters = {}) => {
-  const data = await apiRequest(
-    () => apiClient.get('/tti-tests/', { params: filters }),
+  return fetchAllPages(
+    '/tti-tests/',
+    { params: filters },
     'Failed to load TTI screening records.'
   );
-  return unwrapList(data);
 };
 
 export const sweepExpiredUnits = async (bloodBankId) => {
@@ -74,11 +66,11 @@ export const sweepExpiredUnits = async (bloodBankId) => {
 };
 
 export const getAggregates = async (filters = {}) => {
-  const data = await apiRequest(
-    () => apiClient.get('/blood-inventory/', { params: filters }),
+  return fetchAllPages(
+    '/blood-inventory/',
+    { params: filters },
     'Failed to load real-time inventory aggregates.'
   );
-  return unwrapList(data);
 };
 
 export const recordTtiPanel = async (ttiData) => {
@@ -90,19 +82,11 @@ export const recordTtiPanel = async (ttiData) => {
 
 export const getAuditLogs = async (unitId) => {
   const params = unitId ? { blood_unit: unitId } : {};
-  const data = await apiRequest(
-    () => apiClient.get('/audit-logs/', { params }),
-    'Failed to load inventory audit logs.'
-  );
-  return unwrapList(data);
+  return fetchAllPages('/audit-logs/', { params }, 'Failed to load inventory audit logs.');
 };
 
-export const getDiscardLogs = async () => {
-  const data = await apiRequest(
-    () => apiClient.get('/discards/'),
-    'Failed to load discard logs.'
-  );
-  return unwrapList(data);
+export const getDiscardLogs = async (params = {}) => {
+  return fetchAllPages('/discards/', { params }, 'Failed to load discard logs.');
 };
 
 export const inventoryApi = {

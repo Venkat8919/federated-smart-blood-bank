@@ -179,7 +179,7 @@ class Phase2FullStackContractsTestCase(TransactionTestCase):
             donation_type="VOLUNTARY",
             volume_ml=450,
         )
-        return BloodUnit.objects.create(
+        unit = BloodUnit.objects.create(
             unit_barcode=f"P2-{uuid.uuid4().hex[:8].upper()}",
             donation_record=donation,
             blood_bank=bank,
@@ -191,6 +191,17 @@ class Phase2FullStackContractsTestCase(TransactionTestCase):
             collection_date=self.now - timedelta(days=2),
             expiry_date=self.now + timedelta(days=days),
         )
+        if unit_status == UnitStatus.AVAILABLE and days > 0:
+            InfectiousTestRecord.objects.create(
+                blood_unit=unit,
+                hiv_test=TestResult.NON_REACTIVE,
+                hbsag_test=TestResult.NON_REACTIVE,
+                hcv_test=TestResult.NON_REACTIVE,
+                syphilis_test=TestResult.NON_REACTIVE,
+                malaria_test=TestResult.NON_REACTIVE,
+                overall_safe=True,
+            )
+        return unit
 
     def test_notifications_route_removed_and_alerts_workflow(self):
         hdr_a, _ = self._auth_header("p2_staff_a")

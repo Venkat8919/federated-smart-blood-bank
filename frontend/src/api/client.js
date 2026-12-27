@@ -119,11 +119,63 @@ export function extractApiError(err, fallbackMessage = 'Request failed. Please t
 }
 
 /**
+ * Returns true when a DRF paginated payload indicates more rows remain on subsequent pages.
+ */
+export function isTruncatedListResponse(data) {
+  return Boolean(data && typeof data === 'object' && Array.isArray(data.results) && data.next);
+}
+
+/**
+ * Normalizes a DRF `next` pagination URL into a relative path under the configured
+ * apiClient baseURL so page traversal stays on the same API origin and never leaks
+ * JWT headers or causes CORS/double-prefix issues.
+ */
+export function normalizeNextPageUrl(nextUrl, configuredBaseURL = baseURL) {
+  if (!nextUrl || typeof nextUrl !== 'string') return null;
+
+  const fallbackOrigin =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'http://localhost';
+
+  const baseParsed = new URL(configuredBaseURL, fallbackOrigin);
+  const basePath = baseParsed.pathname.replace(/\/+$/, '');
+  const nextParsed = new URL(nextUrl, baseParsed.origin);
+
+  const isAbsoluteInput = /^https?:\/\//i.test(nextUrl);
+  if (
+    isAbsoluteInput &&
+    nextParsed.origin !== baseParsed.origin &&
+    nextParsed.origin !== fallbackOrigin &&
+    !(basePath && nextParsed.pathname.startsWith(`${basePath}/`))
+  ) {
+    throw new Error('Unexpected cross-origin pagination link received from API.');
+  }
+
+  let relPath = nextParsed.pathname;
+  if (basePath && (relPath === basePath || relPath.startsWith(`${basePath}/`))) {
+    relPath = relPath.slice(basePath.length) || '/';
+  }
+  if (!relPath.startsWith('/')) {
+    relPath = `/${relPath}`;
+  }
+  return `${relPath}${nextParsed.search}`;
+}
+
+/**
  * Normalizes a DRF paginated or unpaginated list response to a plain array.
+ * Warns loudly if a paginated response still has `next` (use fetchAllPages instead).
  */
 export function unwrapList(data) {
   if (Array.isArray(data)) return data;
-  if (Array.isArray(data?.results)) return data.results;
+  if (Array.isArray(data?.results)) {
+    if (data.next) {
+      console.warn(
+        `unwrapList() received a truncated paginated response (count=${data.count ?? 'unknown'}, showing ${data.results.length}). Use fetchAllPages() to retrieve all pages.`
+      );
+    }
+    return data.results;
+  }
   return [];
 }
 
@@ -142,4 +194,65 @@ export async function apiRequest(apiCallFn, fallbackErrorMessage) {
     enriched.cause = err;
     throw enriched;
   }
+}
+
+/**
+ * Fetches every page of a DRF PageNumberPagination list endpoint (or plain array)
+ * without silently truncating at PAGE_SIZE=25. Respects explicit `params.page`
+ * when callers intentionally request a single page.
+ */
+export async function fetchAllPages(
+  endpoint,
+  { params = {}, maxPages = 100 } = {},
+  fallbackErrorMessage = 'Failed to load complete list from server.'
+) {
+  const firstPageData = await apiRequest(
+    () => apiClient.get(endpoint, { params }),
+    fallbackErrorMessage
+  );
+
+  if (Array.isArray(firstPageData)) {
+    return firstPageData;
+  }
+  if (!Array.isArray(firstPageData?.results)) {
+    return [];
+  }
+
+  // If caller explicitly asked for a single page, return only that page.
+  if (params && params.page !== undefined && params.page !== null && params.page !== '') {
+    return firstPageData.results;
+  }
+
+  const allItems = [...firstPageData.results];
+  let nextUrl = firstPageData.next || null;
+  let pagesFetched = 1;
+  const seenUrls = new Set();
+
+  while (nextUrl) {
+    if (pagesFetched >= maxPages) {
+      throw new Error(
+        `Pagination limit (${maxPages} pages) reached while loading ${endpoint}; refusing to silently truncate results.`
+      );
+    }
+    const relNext = normalizeNextPageUrl(nextUrl, apiClient.defaults.baseURL || baseURL);
+    if (!relNext || seenUrls.has(relNext)) {
+      break;
+    }
+    seenUrls.add(relNext);
+
+    const nextPageData = await apiRequest(
+      () => apiClient.get(relNext),
+      fallbackErrorMessage
+    );
+    if (Array.isArray(nextPageData?.results)) {
+      allItems.push(...nextPageData.results);
+    } else if (Array.isArray(nextPageData)) {
+      allItems.push(...nextPageData);
+      break;
+    }
+    nextUrl = nextPageData?.next || null;
+    pagesFetched += 1;
+  }
+
+  return allItems;
 }

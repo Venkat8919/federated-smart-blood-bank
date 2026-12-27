@@ -3,14 +3,10 @@
  * Strictly governed by backend CanManageUser / IsSystemAdmin RBAC.
  */
 
-import { apiClient, apiRequest, unwrapList } from './client';
+import { apiClient, apiRequest, fetchAllPages } from './client';
 
-export const getUsers = async () => {
-  const data = await apiRequest(
-    () => apiClient.get('/users/'),
-    'Failed to load users.'
-  );
-  return unwrapList(data);
+export const getUsers = async (params = {}) => {
+  return fetchAllPages('/users/', { params }, 'Failed to load users.');
 };
 
 export const assignUserRole = async (userId, role, reason = '') => {
@@ -22,7 +18,11 @@ export const assignUserRole = async (userId, role, reason = '') => {
 
 export const associateUserFacility = async (userId, { blood_bank = null, hospital = null }) => {
   return apiRequest(
-    () => apiClient.post(`/users/${userId}/associate-facility/`, { blood_bank, hospital }),
+    () =>
+      apiClient.post(`/users/${userId}/associate-facility/`, {
+        blood_bank_id: blood_bank || null,
+        hospital_id: hospital || null,
+      }),
     'Failed to update facility association.'
   );
 };
@@ -34,10 +34,10 @@ export const setUserActive = async (userId, is_active, reason = '') => {
   );
 };
 
-export const getUserRoleAudits = async () => {
-  const data = await apiRequest(
-    () => apiClient.get('/user-role-audits/'),
+export const getUserRoleAudits = async (params = {}) => {
+  return fetchAllPages(
+    '/user-role-audits/',
+    { params },
     'Failed to load role audit history.'
   );
-  return unwrapList(data);
 };

@@ -2,6 +2,8 @@
 Authentication, Profile, Password, and Role Management API Views
 """
 
+import ipaddress
+import os
 from rest_framework import viewsets, permissions, status
 from rest_framework.views import APIView
 from rest_framework.decorators import action
@@ -20,12 +22,36 @@ from users.services import UserService
 from common.permissions import CanManageUser, IsSystemAdmin, IsBankAdmin
 
 
+def _get_trusted_client_ip(request):
+    """
+    Returns a validated client IP string without trusting spoofable leftmost X-Forwarded-For values.
+    Only inspects X-Forwarded-For when TRUST_X_FORWARDED_FOR=true (taking the proxy-appended rightmost IP).
+    """
+    candidate = None
+    trust_xff = os.getenv("TRUST_X_FORWARDED_FOR", "false").lower() in ("true", "1", "yes")
+    if trust_xff:
+        forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
+        if forwarded:
+            parts = [p.strip() for p in forwarded.split(",") if p.strip()]
+            if parts:
+                candidate = parts[-1]
+    if not candidate:
+        candidate = request.META.get("REMOTE_ADDR")
+    if not candidate:
+        return None
+    try:
+        return str(ipaddress.ip_address(candidate))
+    except ValueError:
+        return None
+
+
 class RegisterView(APIView):
     """
     User registration endpoint.
     Publicly registers accounts with safe default roles; system admins can create privileged accounts.
     """
     permission_classes = [permissions.AllowAny]
+    throttle_scope = "auth"
 
     def post(self, request):
         serializer = UserRegistrationSerializer(data=request.data, context={"request": request})
@@ -46,6 +72,7 @@ class LoginView(APIView):
     Authenticates username or email and returns JWT access + refresh tokens and profile.
     """
     permission_classes = [permissions.AllowAny]
+    throttle_scope = "auth"
 
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
@@ -138,6 +165,7 @@ class PasswordResetRequestView(APIView):
     Never discloses reset tokens or account existence in HTTP responses.
     """
     permission_classes = [permissions.AllowAny]
+    throttle_scope = "password_reset"
 
     def post(self, request):
         serializer = PasswordResetRequestSerializer(data=request.data)
@@ -160,6 +188,7 @@ class PasswordResetConfirmView(APIView):
     Confirms password reset using uidb64 and token.
     """
     permission_classes = [permissions.AllowAny]
+    throttle_scope = "password_reset"
 
     def post(self, request):
         serializer = PasswordResetConfirmSerializer(data=request.data)
@@ -203,6 +232,16 @@ class UserViewSet(viewsets.ModelViewSet):
         # Regular users only see themselves
         return CustomUser.objects.filter(id=user.id)
 
+    def perform_create(self, serializer):
+        raise PermissionDenied(
+            "Direct user creation via /users/ is disabled. Use /api/v1/auth/register/."
+        )
+
+    def perform_destroy(self, instance):
+        raise PermissionDenied(
+            "User accounts cannot be deleted to preserve audit trails. Use /set-active/ to deactivate."
+        )
+
     @action(detail=False, methods=["get"], permission_classes=[permissions.IsAuthenticated])
     def me(self, request):
         """Current user profile shortcut."""
@@ -218,11 +257,13 @@ class UserViewSet(viewsets.ModelViewSet):
         serializer = RoleAssignmentSerializer(data=request.data, context={"request": request})
         if serializer.is_valid():
             try:
+                client_ip = _get_trusted_client_ip(request)
                 updated_user = UserService.update_user_role(
                     user=target_user,
                     new_role=serializer.validated_data["role"],
                     assigned_by=request.user,
-                    reason=serializer.validated_data.get("reason", "")
+                    reason=serializer.validated_data.get("reason", ""),
+                    client_ip=client_ip,
                 )
                 return Response({
                     "message": f"Role updated to {updated_user.get_role_display()}.",

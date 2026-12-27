@@ -1,6 +1,6 @@
 {
   "dataset_name": "Federated Smart Blood Bank Synthetic Demand Dataset",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "target_variable": "daily_demand_units",
   "target_scaled_variable": "daily_demand_units_scaled",
   "target_mean_train": 3.6224926253687317,
@@ -150,5 +150,11 @@
     "season_SUMMER",
     "season_WINTER"
   ],
-  "anti_leakage_certified": true
+  "anti_leakage_certified": true,
+  "imputation_fit_split": "train_only",
+  "imputation_method": "causal_ffill_and_train_grouped_median",
+  "imputation_anti_leakage_certified": true,
+  "imputer_train_rows": 98520,
+  "imputer_train_date_min": "2024-01-01",
+  "imputer_train_date_max": "2026-03-31"
 }

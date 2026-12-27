@@ -16,8 +16,13 @@ import os
 import sys
 import pandas as pd
 from preprocessing.synthetic_generator import generate_synthetic_dataset
-from preprocessing.pipeline import run_pipeline
-from preprocessing.splitter import run_split_and_save
+from preprocessing.pipeline import run_leak_free_preprocessing
+from preprocessing.splitter import (
+    TRAIN_CUTOFF,
+    VAL_CUTOFF,
+    save_processed_datasets,
+    scale_features_anti_leakage,
+)
 
 RAW_DATA_PATH = "ml/data/raw/blood_demand_raw_synthetic.csv"
 PROCESSED_DIR = "ml/data/processed"
@@ -45,26 +50,44 @@ def main():
         raw_df.to_csv(RAW_DATA_PATH, index=False)
         print(f"Saved raw dataset to: {RAW_DATA_PATH}")
 
-    # Step 2: Preprocessing and Feature Engineering
+    # Step 2: Split-First Anti-Leakage Preprocessing and Feature Engineering
     print("\n" + "=" * 75)
-    print("STEP 2: RUNNING PREPROCESSING & FEATURE ENGINEERING PIPELINE")
+    print("STEP 2: RUNNING LEAK-FREE PREPROCESSING & FEATURE ENGINEERING PIPELINE")
     print("=" * 75)
-    processed_df = run_pipeline(raw_df, drop_warmup=True)
+    train_df, val_df, test_df, imputer = run_leak_free_preprocessing(
+        raw_df,
+        train_cutoff=TRAIN_CUTOFF,
+        val_cutoff=VAL_CUTOFF,
+        drop_warmup=True,
+    )
 
-    # Sanity null check
-    null_counts = processed_df.isnull().sum()
-    cols_with_nulls = null_counts[null_counts > 0]
-    if len(cols_with_nulls) > 0:
-        print(f"WARNING: Nulls detected in {len(cols_with_nulls)} columns:\n{cols_with_nulls}")
-        sys.exit(1)
-    else:
-        print("Cleanliness check passed: ZERO null values detected in processed features.")
+    # Sanity null check across all splits
+    for split_name, split_df in (("train", train_df), ("val", val_df), ("test", test_df)):
+        null_counts = split_df.isnull().sum()
+        cols_with_nulls = null_counts[null_counts > 0]
+        if len(cols_with_nulls) > 0:
+            print(f"WARNING: Nulls detected in {split_name} split ({len(cols_with_nulls)} columns):\n{cols_with_nulls}")
+            sys.exit(1)
+    print("Cleanliness check passed: ZERO null values detected across train/val/test features.")
 
-    # Step 3: Chronological Splitting, Scaling, and Serialization
+    # Step 3: Training-Only Scaling and Serialization (including fitted imputer artifact)
     print("\n" + "=" * 75)
-    print("STEP 3: CHRONOLOGICAL PARTITIONING & ANTI-LEAKAGE SCALING")
+    print("STEP 3: ANTI-LEAKAGE SCALING & ARTIFACT SERIALIZATION")
     print("=" * 75)
-    train_df, val_df, test_df = run_split_and_save(processed_df, output_dir=PROCESSED_DIR)
+    train_df, val_df, test_df, scaler, target_scaler, scale_cols, binary_cols = scale_features_anti_leakage(
+        train_df, val_df, test_df
+    )
+    save_processed_datasets(
+        train_df,
+        val_df,
+        test_df,
+        scaler,
+        target_scaler,
+        scale_cols,
+        binary_cols,
+        output_dir=PROCESSED_DIR,
+        imputer=imputer,
+    )
 
     print("\n" + "=" * 75)
     print("SUCCESS: ML DATASET DESIGN & PREPROCESSING COMPLETE!")

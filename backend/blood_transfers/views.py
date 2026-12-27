@@ -3,6 +3,7 @@ ViewSets for Inter-Bank Sharing, Transfer DSS, Multi-Party Approval Workflow, an
 Enforces strict RBAC, dual-party bank ownership, state-machine lifecycle routing, and component cold-chain limits.
 """
 
+import math
 import uuid
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -40,9 +41,26 @@ def _validate_uuid(val, field_name: str):
 
 def _parse_float(val, field_name: str) -> float:
     try:
-        return float(val)
+        parsed = float(val)
     except (TypeError, ValueError):
         raise DRFValidationError({field_name: f"Invalid numeric value for '{field_name}'."})
+    if not math.isfinite(parsed):
+        raise DRFValidationError({field_name: f"Numeric value for '{field_name}' must be finite."})
+    return parsed
+
+
+def _parse_bool(val, field_name: str) -> bool:
+    if isinstance(val, bool):
+        return val
+    if isinstance(val, (int,)) and val in (0, 1):
+        return bool(val)
+    if isinstance(val, str):
+        norm = val.strip().lower()
+        if norm in ("true", "1", "yes"):
+            return True
+        if norm in ("false", "0", "no"):
+            return False
+    raise DRFValidationError({field_name: f"Invalid boolean value for '{field_name}'. Expected true/false."})
 
 
 def _parse_int(val, field_name: str) -> int:
@@ -72,12 +90,23 @@ class BloodBankLocationViewSet(viewsets.ModelViewSet):
     serializer_class = BloodBankLocationSerializer
     permission_classes = [IsBankAdminOwnerOrSystemAdmin]
 
+    def get_permissions(self):
+        if self.action in ("list", "retrieve"):
+            return [IsBankStaff()]
+        return [IsBankAdminOwnerOrSystemAdmin()]
+
     def perform_create(self, serializer):
         target_bank = serializer.validated_data.get("blood_bank")
         if not is_system_admin(self.request.user):
             caller_bank = user_bank_id(self.request.user)
             if not caller_bank or not target_bank or str(target_bank.id) != str(caller_bank):
                 raise PermissionDenied("You may only configure location metadata for your own blood bank.")
+        serializer.save()
+
+    def perform_update(self, serializer):
+        if "blood_bank" in serializer.validated_data and serializer.validated_data["blood_bank"].id != serializer.instance.blood_bank_id:
+            if not is_system_admin(self.request.user):
+                raise PermissionDenied("You cannot reassign location metadata to another blood bank.")
         serializer.save()
 
 
@@ -362,7 +391,10 @@ class BloodTransferViewSet(viewsets.ModelViewSet):
 
         units = _parse_int(request.data.get("units_approved", transfer.units_requested), "units_approved")
         notes = request.data.get("clinical_verification_notes", "")
-        crossmatch_ack = request.data.get("crossmatch_acknowledged", True)
+        if "crossmatch_acknowledged" not in request.data:
+            crossmatch_ack = False
+        else:
+            crossmatch_ack = _parse_bool(request.data.get("crossmatch_acknowledged"), "crossmatch_acknowledged")
 
         try:
             approved = TransferService.supplier_authorize_and_reserve(
@@ -370,7 +402,7 @@ class BloodTransferViewSet(viewsets.ModelViewSet):
                 officer=request.user,
                 units_approved=units,
                 clinical_notes=notes,
-                crossmatch_acknowledged=bool(crossmatch_ack)
+                crossmatch_acknowledged=crossmatch_ack
             )
             return Response(self.get_serializer(approved).data)
         except ValidationError as e:

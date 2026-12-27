@@ -14,7 +14,7 @@ class HealthScreeningSerializer(serializers.ModelSerializer):
     class Meta:
         model = HealthScreening
         fields = "__all__"
-        read_only_fields = ["id", "created_at", "updated_at"]
+        read_only_fields = ["id", "screened_by", "created_at", "updated_at"]
 
 
 class DonorSerializer(serializers.ModelSerializer):
@@ -28,7 +28,7 @@ class DonorSerializer(serializers.ModelSerializer):
     class Meta:
         model = Donor
         fields = "__all__"
-        read_only_fields = ["id", "created_at", "updated_at"]
+        read_only_fields = ["id", "user", "created_at", "updated_at"]
 
     def get_is_eligible(self, obj):
         return DonorService.check_donation_eligibility(obj)["is_eligible"]
@@ -112,3 +112,7 @@ class DonationAppointmentSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
+        extra_kwargs = {
+            # Resolved server-side for self-service DONOR callers; enforced in perform_create for staff/admins.
+            "donor": {"required": False, "allow_null": True},
+        }

@@ -557,6 +557,16 @@ class CoreBloodBankManagementTestCase(TestCase):
             volume_ml=50,
             status=UnitStatus.AVAILABLE
         )
+        InfectiousTestRecord.objects.create(
+            blood_unit=unit_1,
+            tested_by=self.bank_staff,
+            hiv_test=TestResult.NON_REACTIVE,
+            hbsag_test=TestResult.NON_REACTIVE,
+            hcv_test=TestResult.NON_REACTIVE,
+            syphilis_test=TestResult.NON_REACTIVE,
+            malaria_test=TestResult.NON_REACTIVE,
+            overall_safe=True,
+        )
         InventoryService.sync_inventory_aggregate(self.bank_1, BloodGroup.AB_POSITIVE, self.comp_plt)
 
         resp = self.client.get(
@@ -623,6 +633,16 @@ class CoreBloodBankManagementTestCase(TestCase):
             expiry_date=datetime.now(timezone.utc) + timedelta(days=30),
             volume_ml=300,
             status=UnitStatus.AVAILABLE
+        )
+        InfectiousTestRecord.objects.create(
+            blood_unit=compat_unit,
+            tested_by=self.bank_staff,
+            hiv_test=TestResult.NON_REACTIVE,
+            hbsag_test=TestResult.NON_REACTIVE,
+            hcv_test=TestResult.NON_REACTIVE,
+            syphilis_test=TestResult.NON_REACTIVE,
+            malaria_test=TestResult.NON_REACTIVE,
+            overall_safe=True,
         )
         InventoryService.sync_inventory_aggregate(self.bank_1, BloodGroup.O_NEGATIVE, self.comp_prbc)
 
@@ -759,6 +779,16 @@ class CoreBloodBankManagementTestCase(TestCase):
             expiry_date=datetime.now(timezone.utc) + timedelta(days=30),
             volume_ml=300,
             status=UnitStatus.AVAILABLE
+        )
+        InfectiousTestRecord.objects.create(
+            blood_unit=incompatible_unit,
+            tested_by=self.bank_staff,
+            hiv_test=TestResult.NON_REACTIVE,
+            hbsag_test=TestResult.NON_REACTIVE,
+            hcv_test=TestResult.NON_REACTIVE,
+            syphilis_test=TestResult.NON_REACTIVE,
+            malaria_test=TestResult.NON_REACTIVE,
+            overall_safe=True,
         )
 
         resp = self.client.post(

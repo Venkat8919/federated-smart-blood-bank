@@ -1,0 +1,82 @@
+{
+  "executed_at": "2026-12-27T18:47:29.150109+00:00",
+  "browser": "C:\\Users\\venka\\AppData\\Local\\ms-playwright\\chromium-1234\\chrome-win64\\chrome.exe",
+  "database_mode": "ISOLATED_TEST_POSTGRESQL_DB",
+  "passed": 12,
+  "total": 12,
+  "console_page_errors": [],
+  "journeys": [
+    {
+      "journey": "1. Invalid Credentials Handling",
+      "status": "PASS",
+      "duration_sec": 2.35,
+      "detail": "Invalid credentials rejected loudly via role=alert banner; stayed on /login"
+    },
+    {
+      "journey": "2. Login & Logout Flow",
+      "status": "PASS",
+      "duration_sec": 2.0,
+      "detail": "Authenticated to / and signed out cleanly via Topbar clearing JWT tokens"
+    },
+    {
+      "journey": "3. Token Expiration Auto-Logout",
+      "status": "PASS",
+      "duration_sec": 1.18,
+      "detail": "Expired access token without refresh token automatically redirected to /login and cleared storage"
+    },
+    {
+      "journey": "4. Donor Portal Registration & Appointments",
+      "status": "PASS",
+      "duration_sec": 4.96,
+      "detail": "Donor registered, activated profile, booked & cancelled appointment via /donor-portal"
+    },
+    {
+      "journey": "5. Role-Based Navigation & 403 Guard",
+      "status": "PASS",
+      "duration_sec": 4.1,
+      "detail": "Verified Sidebar RBAC links and /admin 403 guard across DONOR, HOSPITAL_STAFF, and BANK_STAFF"
+    },
+    {
+      "journey": "6. Blood Inventory (Staff Discard + Hospital Aggregate)",
+      "status": "PASS",
+      "duration_sec": 5.57,
+      "detail": "BANK_STAFF cataloged E2E-QUAR-99 & discarded E2E-DISCARD-A3 cleanly; HOSPITAL_STAFF rendered read-only aggregates without 403"
+    },
+    {
+      "journey": "7. Blood Requests Lifecycle & Status Allowlist",
+      "status": "PASS",
+      "duration_sec": 9.16,
+      "detail": "REQ-E2E-001 completed full lifecycle; REQ-E2E-REJ correctly hid Allocate Unit"
+    },
+    {
+      "journey": "8. Blood Transfers Handshake & TTI Safety Ack",
+      "status": "PASS",
+      "duration_sec": 14.7,
+      "detail": "Full transfer handshake completed for TRF-20261227184623-DA54D6; unchecked crossmatch guard and strict Package/Dispatch sequencing verified"
+    },
+    {
+      "journey": "9. Storage Temperature Excursion & Alert",
+      "status": "PASS",
+      "duration_sec": 4.78,
+      "detail": "Logged 12.5\u00b0C excursion on /storage and confirmed alert appeared on /notifications"
+    },
+    {
+      "journey": "10. Admin Management & Facility Contract",
+      "status": "PASS",
+      "duration_sec": 3.62,
+      "detail": "System admin loaded /admin, saved facility association (blood_bank_id/hospital_id), and opened Role Audit Trail"
+    },
+    {
+      "journey": "11. Operational Reports & CSV Export",
+      "status": "PASS",
+      "duration_sec": 1.11,
+      "detail": "Previewed Blood Inventory Report and downloaded CSV (smartbloodbank_inventory.csv)"
+    },
+    {
+      "journey": "12. API Failure Handling (Simulated 500)",
+      "status": "PASS",
+      "duration_sec": 4.19,
+      "detail": "Simulated 500 API outages surfaced error banners on /admin and /donor-portal (rendered Unavailable instead of Deferred)"
+    }
+  ]
+}

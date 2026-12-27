@@ -155,7 +155,8 @@ class UserService:
         user: CustomUser,
         new_role: str,
         assigned_by: CustomUser,
-        reason: str = ""
+        reason: str = "",
+        client_ip: Optional[str] = None,
     ) -> CustomUser:
         """
         Enforces hierarchical RBAC rules for role assignment and records an audit trail.
@@ -183,12 +184,14 @@ class UserService:
         if old_role != new_role:
             user.role = new_role
             user.save(update_fields=["role", "updated_at"])
+            store_ip = os.getenv("AUDIT_STORE_CLIENT_IP", "false").lower() in ("true", "1", "yes")
             UserRoleAudit.objects.create(
                 user=user,
                 previous_role=old_role,
                 new_role=new_role,
                 assigned_by=assigned_by,
-                reason=reason
+                reason=reason,
+                assigned_from_ip=client_ip if store_ip else None,
             )
             UserService.revoke_all_user_tokens(user)
         return user

@@ -45,6 +45,7 @@ class NotificationCategory(models.TextChoices):
     DONOR = "DONOR", "Donor Activity"
     APPOINTMENT = "APPOINTMENT", "Donation Appointment"
     COLD_CHAIN = "COLD_CHAIN", "Cold-Chain Excursion"
+    RECALL = "RECALL", "Lookback Recall"
     ADMIN = "ADMIN", "Administrative"
 
 

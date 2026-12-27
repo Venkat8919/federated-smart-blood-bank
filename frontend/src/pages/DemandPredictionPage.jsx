@@ -17,6 +17,7 @@ import { getDemandPredictions, triggerInventoryMonitor } from "../api/ai";
 import { LoadingSpinner } from "../components/common/LoadingSpinner";
 import { ErrorAlert } from "../components/common/ErrorAlert";
 import { EmptyState } from "../components/common/EmptyState";
+import { getBloodGroupDisplay } from "../utils/formatters";
 import {
   LineChart,
   Line,
@@ -32,6 +33,26 @@ const fmtNum = (v, digits = 2) =>
   v !== null && v !== undefined && !Number.isNaN(Number(v))
     ? Number(v).toFixed(digits)
     : "N/A";
+
+const FORECAST_MODE_LABELS = {
+  DIRECT_7D: "Direct 7-Day Forecast",
+  ITERATIVE_AUTOREGRESSIVE_ROLLOUT: "Iterative Autoregressive Rollout",
+};
+
+const DATA_SOURCE_LABELS = {
+  SYNTHETIC_BENCHMARK_SERIES: "Synthetic Benchmark Series",
+  POSTGRESQL_LIVE: "Live PostgreSQL Data",
+  UNKNOWN: "Unknown Source",
+};
+
+const formatEnumLabel = (value, mapping, fallback = "N/A") => {
+  if (!value) return fallback;
+  if (mapping[value]) return mapping[value];
+  return String(value)
+    .toLowerCase()
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+};
 
 export const DemandPredictionPage = () => {
   const [data, setData] = useState(null);
@@ -81,7 +102,7 @@ export const DemandPredictionPage = () => {
   const { summary, trend_data = [], group_breakdown = [], blood_bank_name } = data || {};
   const horizonDays = data?.horizon_days || selectedHorizon;
   const surgeProb = summary?.surge_risk_probability;
-  const predictedTotal = summary?.predicted_7day_demand;
+  const predictedTotal = summary?.predicted_total_demand ?? summary?.predicted_7day_demand;
 
   return (
     <div className="space-y-6">
@@ -152,7 +173,7 @@ export const DemandPredictionPage = () => {
       <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 flex items-start gap-2.5 text-xs">
         <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
         <span>
-          <strong>Decision-Support Notice:</strong> Forecasts come directly from loaded trained checkpoints ({summary?.model_version_tag || selectedModel}, mode: <strong>{summary?.forecast_mode || "N/A"}</strong>). Data source: <strong>{data?.data_source || "UNKNOWN"}</strong> ({data?.live_db_days_available ?? 0} live PostgreSQL days available). {data?.bank_mapping_note || ""}
+          <strong>Decision-Support Notice:</strong> Forecasts come directly from loaded trained checkpoints ({summary?.model_version_tag || selectedModel}, mode: <strong>{formatEnumLabel(summary?.forecast_mode, FORECAST_MODE_LABELS, "N/A")}</strong>). Data source: <strong>{formatEnumLabel(data?.data_source, DATA_SOURCE_LABELS, "Unknown Source")}</strong> ({data?.live_db_days_available ?? 0} live PostgreSQL days available). {data?.bank_mapping_note || ""}
         </span>
       </div>
 
@@ -263,7 +284,7 @@ export const DemandPredictionPage = () => {
               Multi-Model Trajectory ({horizonDays}-Day Horizon)
             </h3>
             <p className="text-xs text-slate-500">
-              Series returned by backend forecast service (`actual`, `lstm`, `gru`, `xgboost`)
+              Series returned by backend forecast service (FedAvg LSTM, Centralized LSTM, GRU, and XGBoost)
             </p>
           </div>
           <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
@@ -360,7 +381,7 @@ export const DemandPredictionPage = () => {
                   <tr key={item.blood_group || idx} className="hover:bg-slate-50/80 transition">
                     <td className="px-5 py-4">
                       <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-rose-100 text-rose-700 font-black text-xs border border-rose-200">
-                        {item.blood_group}
+                        {item.blood_group_display || getBloodGroupDisplay(item.blood_group)}
                       </span>
                     </td>
                     <td className="px-4 py-4 font-bold text-slate-800">

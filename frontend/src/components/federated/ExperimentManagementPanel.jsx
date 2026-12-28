@@ -23,6 +23,7 @@ import {
 } from "../../api/ai";
 import { unwrapList } from "../../api/client";
 import { Modal } from "../common/Modal";
+import { ConfirmDialog } from "../common/ConfirmDialog";
 import { ErrorAlert } from "../common/ErrorAlert";
 import { CopyButton } from "../common/CopyButton";
 import { useToast } from "../../context/ToastContext";
@@ -54,6 +55,7 @@ export const ExperimentManagementPanel = ({ isSystemAdmin, checkpointOptions = [
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
   const [busyId, setBusyId] = useState(null);
+  const [confirmState, setConfirmState] = useState(null); // { exp, action: "stop" | "delete" }
 
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState({
@@ -161,7 +163,7 @@ export const ExperimentManagementPanel = ({ isSystemAdmin, checkpointOptions = [
     }
   };
 
-  const handleAction = async (exp, action) => {
+  const executeAction = async (exp, action) => {
     setBusyId(exp.id);
     setError(null);
     setNotice(null);
@@ -173,7 +175,6 @@ export const ExperimentManagementPanel = ({ isSystemAdmin, checkpointOptions = [
         setNotice(msg);
         toast.success(msg);
       } else if (action === "stop") {
-        if (!window.confirm(`Gracefully stop running experiment '${exp.name}'?`)) return;
         await stopFlExperiment(exp.id);
         const msg = `Stop signal sent to '${exp.name}'.`;
         setNotice(msg);
@@ -185,7 +186,6 @@ export const ExperimentManagementPanel = ({ isSystemAdmin, checkpointOptions = [
         setNotice(msg);
         toast.success(msg);
       } else if (action === "delete") {
-        if (!window.confirm(`Delete experiment configuration '${exp.name}'?`)) return;
         await deleteFlConfig(exp.id);
         if (selectedLiveId === exp.id) setSelectedLiveId(null);
         const msg = `Deleted '${exp.name}'.`;
@@ -201,6 +201,14 @@ export const ExperimentManagementPanel = ({ isSystemAdmin, checkpointOptions = [
     } finally {
       setBusyId(null);
     }
+  };
+
+  const handleAction = async (exp, action) => {
+    if (action === "stop" || action === "delete") {
+      setConfirmState({ exp, action });
+      return;
+    }
+    await executeAction(exp, action);
   };
 
   const openLogs = async (exp, target = "server") => {
@@ -640,6 +648,26 @@ export const ExperimentManagementPanel = ({ isSystemAdmin, checkpointOptions = [
           </pre>
         </div>
       </Modal>
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmState)}
+        onClose={() => setConfirmState(null)}
+        onConfirm={async () => {
+          if (!confirmState) return;
+          const { exp, action } = confirmState;
+          setConfirmState(null);
+          await executeAction(exp, action);
+        }}
+        title={confirmState?.action === "delete" ? "Delete Experiment Configuration" : "Stop Running Experiment"}
+        description={
+          confirmState?.action === "delete"
+            ? `Are you sure you want to delete '${confirmState?.exp?.name}'? This action cannot be undone.`
+            : `Gracefully stop running experiment '${confirmState?.exp?.name}'?`
+        }
+        confirmLabel={confirmState?.action === "delete" ? "Delete Experiment" : "Stop Experiment"}
+        destructive={confirmState?.action === "delete"}
+        loading={Boolean(confirmState && busyId === confirmState.exp?.id)}
+      />
     </div>
   );
 };

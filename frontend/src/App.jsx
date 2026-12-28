@@ -166,7 +166,7 @@ export default function App() {
             <Route
               path="/federated-learning"
               element={
-                <ProtectedRoute allowedRoles={GRID_ADMINISTRATORS}>
+                <ProtectedRoute allowedRoles={BANK_OPERATORS}>
                   <FederatedLearningPage />
                 </ProtectedRoute>
               }

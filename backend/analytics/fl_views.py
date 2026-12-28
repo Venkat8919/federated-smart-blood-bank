@@ -14,23 +14,42 @@ from analytics.fl_orchestrator import (
     KNOWN_BANKS,
 )
 from analytics.fl_services import FederatedModelLifecycleService
-from analytics.models import FederatedExperimentConfig
+from analytics.models import FederatedBankIdentity, FederatedExperimentConfig
 from analytics.serializers import FederatedExperimentConfigSerializer
 from common.permissions import IsBankStaff, IsSystemAdmin, is_system_admin
+
+# Explicit BloodBank.license_number -> Federated Learning client identity mapping.
+# Replaces fragile substring matching while preserving zero-migration compatibility.
+EXPLICIT_LICENSE_TO_FL_CLIENT = {
+    "BB-METRO-01": "BB-METRO-01",
+    "LIC-DEMO-BB-METRO-01": "BB-METRO-01",
+    "LIC-METRO-001": "BB-METRO-01",
+    "BB-HERITAGE-02": "BB-HERITAGE-02",
+    "LIC-DEMO-BB-HERITAGE-02": "BB-HERITAGE-02",
+    "LIC-HERITAGE-002": "BB-HERITAGE-02",
+    "BB-APEX-03": "BB-APEX-03",
+    "LIC-DEMO-BB-APEX-03": "BB-APEX-03",
+    "LIC-APEX-001": "BB-APEX-03",
+    "LIC-DEMO-BB-DECCAN-04": "BB-DECCAN-04",
+    "LIC-DEMO-BB-COASTAL-05": "BB-COASTAL-05",
+}
 
 
 def _caller_reference_bank_code(user) -> str | None:
     bb = getattr(user, "blood_bank", None)
     if not bb:
         return None
-    text = f"{bb.license_number or ''} {bb.name or ''}".lower()
-    if "metro" in text or "bb-metro-01" in text:
-        return "BB-METRO-01"
-    if "heritage" in text or "bb-heritage-02" in text:
-        return "BB-HERITAGE-02"
-    if "apex" in text or "bb-apex-03" in text:
-        return "BB-APEX-03"
-    return None
+    lic = str(bb.license_number or "").strip().upper()
+    if not lic:
+        return None
+    mapped = EXPLICIT_LICENSE_TO_FL_CLIENT.get(lic)
+    if mapped:
+        return mapped
+    return (
+        FederatedBankIdentity.objects.filter(federated_bank_id__iexact=lic)
+        .values_list("federated_bank_id", flat=True)
+        .first()
+    )
 
 
 class FederatedExperimentConfigViewSet(viewsets.ModelViewSet):

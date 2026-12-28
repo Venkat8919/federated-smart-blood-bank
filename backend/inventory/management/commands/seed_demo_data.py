@@ -1,42 +1,37 @@
 """
-Repeatable, Non-Destructive, TTI-Safe Synthetic Demonstration Seeding Command.
+Comprehensive, Repeatable, Non-Destructive Demo Data Seeding Command for FedBlood.AI.
 
 Usage:
     python backend/manage.py seed_demo_data --dry-run
     python backend/manage.py seed_demo_data
+    python backend/manage.py seed_demo_data --cleanup-demo
 
-Safety Guarantees:
-- Strictly synthetic demonstration data (`DEMO_*` / `LIC-DEMO-*` identifiers).
-- NEVER deletes, truncates, or overwrites existing records (uses get_or_create only).
-- Enforces fail-closed 5-marker TTI safety rules:
-  * Every AVAILABLE, RESERVED, IN_TRANSIT, TRANSFERRED, and EXPIRED unit receives a
-    complete 5-marker NON_REACTIVE InfectiousTestRecord (overall_safe=True).
-  * QUARANTINE units receive PENDING or INDETERMINATE panels (overall_safe=False).
-  * DISCARDED_BIOHAZARD unit receives a REACTIVE marker (overall_safe=False), a
-    DiscardLog, and a permanently deferred donor.
+Guarantees:
+- Deterministic, fictional Indian demo data marked with `DEMO-` / `demo_` / `LIC-DEMO-` identifiers.
+- Strictly idempotent: running multiple times never creates duplicate records.
+- Never deletes, truncates, or overwrites existing real/dev user accounts or facilities.
+- Preserves fail-closed 5-marker TTI safety consistency on all blood units.
 - Synchronizes BloodInventory aggregates via InventoryService.sync_inventory_aggregate().
+- Executes inside a single atomic transaction (no partial writes on failure).
 """
 
+import random
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
+from analytics.models import InventoryAuditSummary, TransferMetric
 from blood_requests.models import BloodRequisition, RequisitionItem
-from blood_requests.services import RequisitionService
 from blood_transfers.models import (
     BloodBankLocation,
     BloodTransfer,
-    BloodTransferItem,
     ColdChainLog,
     ShortageReport,
     SurplusListing,
-    TransferApproval,
     TransferDispatch,
-    TransferRecommendation,
 )
-from blood_transfers.services import TransferService
 from common.models import (
     AlertSeverity,
     BloodGroup,
@@ -49,40 +44,313 @@ from common.models import (
     UserRole,
 )
 from donations.models import DonationCamp, DonationRecord
-from donors.models import Donor, HealthScreening
+from donors.models import AppointmentStatus, DonationAppointment, Donor, HealthScreening
 from hospitals.models import BloodBank, Hospital, StorageTemperatureLog, StorageUnit
 from inventory.models import (
     BloodComponentType,
+    BloodType,
     BloodUnit,
     DiscardLog,
     InfectiousTestRecord,
 )
 from inventory.services import InventoryService
-from notifications.models import SystemAlert
+from notifications.models import NotificationCategory, SystemAlert, UserNotification
 from users.models import CustomUser
-from users.services import UserService
+
+DEMO_PASSWORD = "Password@123!"
+
+FIRST_NAMES = [
+    "Aarav", "Vivaan", "Aditya", "Vihaan", "Arjun", "Sai", "Reyansh", "Ayaan",
+    "Krishna", "Ishaan", "Rohan", "Karthik", "Pranav", "Siddharth", "Vikram",
+    "Rahul", "Nikhil", "Varun", "Harsh", "Dev", "Ananya", "Diya", "Saanvi",
+    "Aadhya", "Kavya", "Priya", "Sneha", "Meera", "Pooja", "Divya",
+    "Neha", "Swathi", "Anjali", "Riya", "Shreya", "Lakshmi", "Nandini", "Deepa",
+    "Tanvi", "Ishita",
+]
+
+LAST_NAMES = [
+    "Sharma", "Verma", "Patel", "Reddy", "Nair", "Iyer", "Rao", "Kulkarni",
+    "Deshmukh", "Joshi", "Mehta", "Gupta", "Singh", "Bhat", "Shetty", "Menon",
+    "Pillai", "Choudhary", "Agarwal", "Banerjee", "Mukherjee", "Das", "Hegde",
+    "Kamat", "Naidu", "Krishnan", "Subramanian", "Patil", "Gowda", "Mishra",
+]
+
+BLOOD_GROUP_WEIGHTS = [
+    (BloodGroup.O_POSITIVE, 34),
+    (BloodGroup.A_POSITIVE, 24),
+    (BloodGroup.B_POSITIVE, 20),
+    (BloodGroup.AB_POSITIVE, 7),
+    (BloodGroup.O_NEGATIVE, 6),
+    (BloodGroup.A_NEGATIVE, 4),
+    (BloodGroup.B_NEGATIVE, 3),
+    (BloodGroup.AB_NEGATIVE, 2),
+]
+
+DEMO_BLOOD_BANKS = [
+    {
+        "license_number": "BB-APEX-03",
+        "name": "Apex Regional Transfusion Center",
+        "contact_email": "ops.apex@smartbloodbank.org",
+        "contact_phone": "+91-80-5550-0301",
+        "address_line": "100 Medical Enclave",
+        "city": "Bengaluru",
+        "state": "Karnataka",
+        "postal_code": "560001",
+        "latitude": Decimal("12.971600"),
+        "longitude": Decimal("77.594600"),
+    },
+    {
+        "license_number": "LIC-DEMO-BB-METRO-01",
+        "name": "Metro Central Blood Bank",
+        "contact_email": "ops.metro@demo-bloodbank.org",
+        "contact_phone": "+91-80-5551-0101",
+        "address_line": "14 Residency Road",
+        "city": "Bengaluru",
+        "state": "Karnataka",
+        "postal_code": "560025",
+        "latitude": Decimal("12.972100"),
+        "longitude": Decimal("77.606700"),
+    },
+    {
+        "license_number": "LIC-DEMO-BB-HERITAGE-02",
+        "name": "Heritage Regional Blood Center",
+        "contact_email": "ops.heritage@demo-bloodbank.org",
+        "contact_phone": "+91-821-5552-0201",
+        "address_line": "88 Sayyaji Rao Road",
+        "city": "Mysuru",
+        "state": "Karnataka",
+        "postal_code": "570001",
+        "latitude": Decimal("12.305100"),
+        "longitude": Decimal("76.655100"),
+    },
+    {
+        "license_number": "LIC-DEMO-BB-DECCAN-04",
+        "name": "Deccan Lifecare Blood Bank",
+        "contact_email": "ops.deccan@demo-bloodbank.org",
+        "contact_phone": "+91-40-5554-0401",
+        "address_line": "22 Banjara Hills Road 12",
+        "city": "Hyderabad",
+        "state": "Telangana",
+        "postal_code": "500034",
+        "latitude": Decimal("17.412600"),
+        "longitude": Decimal("78.448300"),
+    },
+    {
+        "license_number": "LIC-DEMO-BB-COASTAL-05",
+        "name": "Coastal Red Cross Blood Bank",
+        "contact_email": "ops.coastal@demo-bloodbank.org",
+        "contact_phone": "+91-44-5555-0501",
+        "address_line": "50 Egmore High Road",
+        "city": "Chennai",
+        "state": "Tamil Nadu",
+        "postal_code": "600008",
+        "latitude": Decimal("13.073200"),
+        "longitude": Decimal("80.260900"),
+    },
+]
+
+DEMO_HOSPITALS = [
+    {
+        "license_number": "HOSP-VICTORIA-01",
+        "name": "Victoria General Hospital",
+        "trauma_level": 1,
+        "contact_phone": "+91-80-5550-0401",
+        "address_line": "200 Hospital Road, Bengaluru, Karnataka 560002",
+        "latitude": Decimal("12.963400"),
+        "longitude": Decimal("77.573600"),
+    },
+    {
+        "license_number": "LIC-DEMO-HOSP-STJOHNS-02",
+        "name": "St. Johns Medical Center (Demo)",
+        "trauma_level": 1,
+        "contact_phone": "+91-80-5552-1102",
+        "address_line": "Sarjapur Road, Koramangala, Bengaluru 560034",
+        "latitude": Decimal("12.929800"),
+        "longitude": Decimal("77.620400"),
+    },
+    {
+        "license_number": "LIC-DEMO-HOSP-MYSURU-03",
+        "name": "Kaveri Multi-Specialty Hospital (Demo)",
+        "trauma_level": 2,
+        "contact_phone": "+91-821-5553-2203",
+        "address_line": "Bannimantap Main Road, Mysuru 570015",
+        "latitude": Decimal("12.336000"),
+        "longitude": Decimal("76.652000"),
+    },
+    {
+        "license_number": "LIC-DEMO-HOSP-HYD-04",
+        "name": "Charminar Trauma Institute (Demo)",
+        "trauma_level": 1,
+        "contact_phone": "+91-40-5554-3304",
+        "address_line": "Somajiguda Circle, Hyderabad 500082",
+        "latitude": Decimal("17.423900"),
+        "longitude": Decimal("78.459000"),
+    },
+    {
+        "license_number": "LIC-DEMO-HOSP-CHN-05",
+        "name": "Marina Heart & Emergency Hospital (Demo)",
+        "trauma_level": 2,
+        "contact_phone": "+91-44-5555-4405",
+        "address_line": "Anna Salai, Chennai 600002",
+        "latitude": Decimal("13.060400"),
+        "longitude": Decimal("80.249600"),
+    },
+]
+
+BLOOD_TYPES_SPEC = [
+    (BloodGroup.O_NEGATIVE, "O", "NEGATIVE",
+     [BloodGroup.O_NEGATIVE, BloodGroup.O_POSITIVE, BloodGroup.A_NEGATIVE, BloodGroup.A_POSITIVE,
+      BloodGroup.B_NEGATIVE, BloodGroup.B_POSITIVE, BloodGroup.AB_NEGATIVE, BloodGroup.AB_POSITIVE],
+     [BloodGroup.O_NEGATIVE],
+     [BloodGroup.O_NEGATIVE, BloodGroup.O_POSITIVE],
+     [BloodGroup.O_NEGATIVE, BloodGroup.O_POSITIVE, BloodGroup.A_NEGATIVE, BloodGroup.A_POSITIVE,
+      BloodGroup.B_NEGATIVE, BloodGroup.B_POSITIVE, BloodGroup.AB_NEGATIVE, BloodGroup.AB_POSITIVE]),
+    (BloodGroup.O_POSITIVE, "O", "POSITIVE",
+     [BloodGroup.O_POSITIVE, BloodGroup.A_POSITIVE, BloodGroup.B_POSITIVE, BloodGroup.AB_POSITIVE],
+     [BloodGroup.O_POSITIVE, BloodGroup.O_NEGATIVE],
+     [BloodGroup.O_POSITIVE, BloodGroup.O_NEGATIVE],
+     [BloodGroup.O_POSITIVE, BloodGroup.O_NEGATIVE, BloodGroup.A_POSITIVE, BloodGroup.A_NEGATIVE,
+      BloodGroup.B_POSITIVE, BloodGroup.B_NEGATIVE, BloodGroup.AB_POSITIVE, BloodGroup.AB_NEGATIVE]),
+    (BloodGroup.A_NEGATIVE, "A", "NEGATIVE",
+     [BloodGroup.A_NEGATIVE, BloodGroup.A_POSITIVE, BloodGroup.AB_NEGATIVE, BloodGroup.AB_POSITIVE],
+     [BloodGroup.A_NEGATIVE, BloodGroup.O_NEGATIVE],
+     [BloodGroup.A_NEGATIVE, BloodGroup.A_POSITIVE, BloodGroup.O_NEGATIVE, BloodGroup.O_POSITIVE],
+     [BloodGroup.A_NEGATIVE, BloodGroup.AB_NEGATIVE]),
+    (BloodGroup.A_POSITIVE, "A", "POSITIVE",
+     [BloodGroup.A_POSITIVE, BloodGroup.AB_POSITIVE],
+     [BloodGroup.A_POSITIVE, BloodGroup.A_NEGATIVE, BloodGroup.O_POSITIVE, BloodGroup.O_NEGATIVE],
+     [BloodGroup.A_POSITIVE, BloodGroup.O_POSITIVE],
+     [BloodGroup.A_POSITIVE, BloodGroup.AB_POSITIVE]),
+    (BloodGroup.B_NEGATIVE, "B", "NEGATIVE",
+     [BloodGroup.B_NEGATIVE, BloodGroup.B_POSITIVE, BloodGroup.AB_NEGATIVE, BloodGroup.AB_POSITIVE],
+     [BloodGroup.B_NEGATIVE, BloodGroup.O_NEGATIVE],
+     [BloodGroup.B_NEGATIVE, BloodGroup.B_POSITIVE, BloodGroup.O_NEGATIVE, BloodGroup.O_POSITIVE],
+     [BloodGroup.B_NEGATIVE, BloodGroup.AB_NEGATIVE]),
+    (BloodGroup.B_POSITIVE, "B", "POSITIVE",
+     [BloodGroup.B_POSITIVE, BloodGroup.AB_POSITIVE],
+     [BloodGroup.B_POSITIVE, BloodGroup.B_NEGATIVE, BloodGroup.O_POSITIVE, BloodGroup.O_NEGATIVE],
+     [BloodGroup.B_POSITIVE, BloodGroup.O_POSITIVE],
+     [BloodGroup.B_POSITIVE, BloodGroup.AB_POSITIVE]),
+    (BloodGroup.AB_NEGATIVE, "AB", "NEGATIVE",
+     [BloodGroup.AB_NEGATIVE, BloodGroup.AB_POSITIVE],
+     [BloodGroup.AB_NEGATIVE, BloodGroup.A_NEGATIVE, BloodGroup.B_NEGATIVE, BloodGroup.O_NEGATIVE],
+     [BloodGroup.AB_NEGATIVE, BloodGroup.A_NEGATIVE, BloodGroup.B_NEGATIVE, BloodGroup.O_NEGATIVE],
+     [BloodGroup.AB_NEGATIVE]),
+    (BloodGroup.AB_POSITIVE, "AB", "POSITIVE",
+     [BloodGroup.AB_POSITIVE],
+     [BloodGroup.AB_POSITIVE, BloodGroup.AB_NEGATIVE, BloodGroup.A_POSITIVE, BloodGroup.A_NEGATIVE,
+      BloodGroup.B_POSITIVE, BloodGroup.B_NEGATIVE, BloodGroup.O_POSITIVE, BloodGroup.O_NEGATIVE],
+     [BloodGroup.AB_POSITIVE, BloodGroup.A_POSITIVE, BloodGroup.B_POSITIVE, BloodGroup.O_POSITIVE],
+     [BloodGroup.AB_POSITIVE]),
+]
+
+COMPONENTS_SPEC = [
+    (ComponentType.PACKED_RED_BLOOD_CELLS, "Packed Red Blood Cells (PRBC)", 42, Decimal("2.00"), Decimal("6.00"), False),
+    (ComponentType.FRESH_FROZEN_PLASMA, "Fresh Frozen Plasma (FFP)", 365, Decimal("-30.00"), Decimal("-18.00"), False),
+    (ComponentType.PLATELET_CONCENTRATE, "Platelet Concentrate", 5, Decimal("20.00"), Decimal("24.00"), True),
+    (ComponentType.WHOLE_BLOOD, "Whole Blood", 35, Decimal("2.00"), Decimal("6.00"), False),
+    (ComponentType.CRYOPRECIPITATE, "Cryoprecipitate", 365, Decimal("-30.00"), Decimal("-18.00"), False),
+]
 
 
 class _DryRunRollback(Exception):
     pass
 
 
+def _weighted_choice(rng, pairs):
+    total = sum(w for _, w in pairs)
+    r = rng.uniform(0, total)
+    acc = 0
+    for val, w in pairs:
+        acc += w
+        if r <= acc:
+            return val
+    return pairs[0][0]
+
+
 class Command(BaseCommand):
     help = (
-        "Seeds realistic, non-destructive, TTI-safe synthetic demonstration data "
-        "(never deletes or overwrites existing rows)."
+        "Populates PostgreSQL with comprehensive, realistic, idempotent demo data "
+        "(5 blood banks, 5 hospitals, staff, 120 donors, ~360 blood units, 60 requisitions, "
+        "24 transfers, 120 notifications, and historical analytics summaries)."
     )
 
     def add_arguments(self, parser):
         parser.add_argument(
             "--dry-run",
             action="store_true",
-            help="Execute all checks and inserts inside a transaction, then roll back.",
+            help="Execute inside a transaction and roll back without saving.",
+        )
+        parser.add_argument(
+            "--cleanup-demo",
+            action="store_true",
+            help="Delete ONLY records created by this generator (DEMO-/demo_/LIC-DEMO- markers).",
         )
 
     def handle(self, *args, **options):
+        if options.get("cleanup_demo"):
+            self._cleanup_demo()
+            return
+
         dry_run = bool(options.get("dry_run"))
-        counts = {
+        counts = {}
+        try:
+            with transaction.atomic():
+                counts = self._seed()
+                if dry_run:
+                    raise _DryRunRollback()
+        except _DryRunRollback:
+            self.stdout.write(self.style.WARNING("DRY RUN complete — transaction rolled back; database unchanged."))
+            self._print_summary(counts)
+            return
+
+        self.stdout.write(self.style.SUCCESS("Demo data seeding complete! PostgreSQL updated safely."))
+        self._print_summary(counts)
+        self.stdout.write(f"  Demo password for newly created demo accounts: {DEMO_PASSWORD}")
+
+    def _print_summary(self, counts):
+        for k, v in counts.items():
+            self.stdout.write(f"  {k:30s}: {v}")
+
+    @transaction.atomic
+    def _cleanup_demo(self):
+        self.stdout.write(self.style.WARNING("Cleaning up ONLY DEMO-/demo_/LIC-DEMO- records..."))
+        d_notif = UserNotification.objects.filter(title__startswith="[DEMO]").delete()[0]
+        d_alert = SystemAlert.objects.filter(title__startswith="[DEMO]").delete()[0]
+        d_cold = ColdChainLog.objects.filter(dispatch__transfer_request__request_number__startswith="TRF-DEMO-").delete()[0]
+        d_disp = TransferDispatch.objects.filter(transfer_request__request_number__startswith="TRF-DEMO-").delete()[0]
+        d_trf = BloodTransfer.objects.filter(request_number__startswith="TRF-DEMO-").delete()[0]
+        d_short = ShortageReport.objects.filter(report_number__startswith="SHORT-DEMO-").delete()[0]
+        d_surp = SurplusListing.objects.filter(blood_bank__license_number__startswith="LIC-DEMO-").delete()[0]
+        d_disc = DiscardLog.objects.filter(blood_unit__unit_barcode__startswith="UNIT-DEMO-").delete()[0]
+        d_tti = InfectiousTestRecord.objects.filter(blood_unit__unit_barcode__startswith="UNIT-DEMO-").delete()[0]
+        d_unit = BloodUnit.objects.filter(unit_barcode__startswith="UNIT-DEMO-").delete()[0]
+        d_req = BloodRequisition.objects.filter(requisition_number__startswith="REQ-DEMO-").delete()[0]
+        d_don = DonationRecord.objects.filter(donation_number__startswith="DIN-DEMO-").delete()[0]
+        d_appt = DonationAppointment.objects.filter(donor__national_id__startswith="NID-DEMO-").delete()[0]
+        d_scr = HealthScreening.objects.filter(donor__national_id__startswith="NID-DEMO-").delete()[0]
+        d_camp = DonationCamp.objects.filter(camp_name__startswith="[DEMO]").delete()[0]
+        d_donor = Donor.objects.filter(national_id__startswith="NID-DEMO-").delete()[0]
+        d_users = CustomUser.objects.filter(username__startswith="demo_").delete()[0]
+        d_locs = BloodBankLocation.objects.filter(blood_bank__license_number__startswith="LIC-DEMO-").delete()[0]
+        d_su = StorageUnit.objects.filter(unit_name__startswith="DEMO-").delete()[0]
+        d_hosp = Hospital.objects.filter(license_number__startswith="LIC-DEMO-").delete()[0]
+        d_bb = BloodBank.objects.filter(license_number__startswith="LIC-DEMO-").delete()[0]
+        self.stdout.write(self.style.SUCCESS(
+            f"Removed demo records: banks={d_bb}, hospitals={d_hosp}, users={d_users}, donors={d_donor}, "
+            f"donations={d_don}, units={d_unit}, tti={d_tti}, discards={d_disc}, requisitions={d_req}, "
+            f"transfers={d_trf}, dispatches={d_disp}, cold_logs={d_cold}, shortages={d_short}, "
+            f"surplus={d_surp}, camps={d_camp}, screenings={d_scr}, appts={d_appt}, locations={d_locs}, "
+            f"storage={d_su}, alerts={d_alert}, notifications={d_notif}"
+        ))
+
+    def _seed(self):
+        rng = random.Random(20261228)
+        now = datetime.now(timezone.utc)
+        today = date.today()
+        c = {
+            "blood_types_created": 0,
+            "components_created": 0,
             "blood_banks_created": 0,
             "locations_created": 0,
             "hospitals_created": 0,
@@ -90,87 +358,29 @@ class Command(BaseCommand):
             "temp_logs_created": 0,
             "users_created": 0,
             "donors_created": 0,
+            "camps_created": 0,
+            "screenings_created": 0,
+            "appointments_created": 0,
             "donations_created": 0,
             "blood_units_created": 0,
             "tti_panels_created": 0,
+            "discards_created": 0,
             "requisitions_created": 0,
+            "requisition_items_created": 0,
             "shortages_created": 0,
             "surplus_created": 0,
             "transfers_created": 0,
+            "dispatches_created": 0,
+            "cold_chain_logs_created": 0,
             "alerts_created": 0,
+            "notifications_created": 0,
+            "audit_summaries_created": 0,
+            "transfer_metrics_created": 0,
         }
 
-        try:
-            with transaction.atomic():
-                self._seed_all(counts)
-                if dry_run:
-                    raise _DryRunRollback()
-        except _DryRunRollback:
-            self.stdout.write(
-                self.style.WARNING("DRY RUN complete — transaction rolled back; database unchanged.")
-            )
-            self._print_summary(counts)
-            return
-
-        self.stdout.write(self.style.SUCCESS("Synthetic demonstration data seeded cleanly (non-destructive)."))
-        self._print_summary(counts)
-
-    def _print_summary(self, counts: dict) -> None:
-        for key, val in counts.items():
-            self.stdout.write(f"  {key}: {val}")
-        self.stdout.write(
-            "  Demo password for newly created accounts: Password@123! (SYNTHETIC DEMO ONLY)"
-        )
-
-    def _seed_all(self, counts: dict) -> None:
-        now = datetime.now(timezone.utc)
-
-        # 1. Blood Types (8 ABO/Rh compatibility records)
-        bt_defs = [
-            (BloodGroup.O_NEGATIVE, "O", "NEGATIVE",
-             [BloodGroup.O_NEGATIVE, BloodGroup.O_POSITIVE, BloodGroup.A_NEGATIVE, BloodGroup.A_POSITIVE, BloodGroup.B_NEGATIVE, BloodGroup.B_POSITIVE, BloodGroup.AB_NEGATIVE, BloodGroup.AB_POSITIVE],
-             [BloodGroup.O_NEGATIVE],
-             [BloodGroup.O_NEGATIVE, BloodGroup.O_POSITIVE],
-             [BloodGroup.O_NEGATIVE, BloodGroup.O_POSITIVE, BloodGroup.A_NEGATIVE, BloodGroup.A_POSITIVE, BloodGroup.B_NEGATIVE, BloodGroup.B_POSITIVE, BloodGroup.AB_NEGATIVE, BloodGroup.AB_POSITIVE]),
-            (BloodGroup.O_POSITIVE, "O", "POSITIVE",
-             [BloodGroup.O_POSITIVE, BloodGroup.A_POSITIVE, BloodGroup.B_POSITIVE, BloodGroup.AB_POSITIVE],
-             [BloodGroup.O_POSITIVE, BloodGroup.O_NEGATIVE],
-             [BloodGroup.O_POSITIVE, BloodGroup.O_NEGATIVE],
-             [BloodGroup.O_POSITIVE, BloodGroup.O_NEGATIVE, BloodGroup.A_POSITIVE, BloodGroup.A_NEGATIVE, BloodGroup.B_POSITIVE, BloodGroup.B_NEGATIVE, BloodGroup.AB_POSITIVE, BloodGroup.AB_NEGATIVE]),
-            (BloodGroup.A_NEGATIVE, "A", "NEGATIVE",
-             [BloodGroup.A_NEGATIVE, BloodGroup.A_POSITIVE, BloodGroup.AB_NEGATIVE, BloodGroup.AB_POSITIVE],
-             [BloodGroup.A_NEGATIVE, BloodGroup.O_NEGATIVE],
-             [BloodGroup.A_NEGATIVE, BloodGroup.A_POSITIVE, BloodGroup.O_NEGATIVE, BloodGroup.O_POSITIVE],
-             [BloodGroup.A_NEGATIVE, BloodGroup.AB_NEGATIVE]),
-            (BloodGroup.A_POSITIVE, "A", "POSITIVE",
-             [BloodGroup.A_POSITIVE, BloodGroup.AB_POSITIVE],
-             [BloodGroup.A_POSITIVE, BloodGroup.A_NEGATIVE, BloodGroup.O_POSITIVE, BloodGroup.O_NEGATIVE],
-             [BloodGroup.A_POSITIVE, BloodGroup.O_POSITIVE],
-             [BloodGroup.A_POSITIVE, BloodGroup.AB_POSITIVE]),
-            (BloodGroup.B_NEGATIVE, "B", "NEGATIVE",
-             [BloodGroup.B_NEGATIVE, BloodGroup.B_POSITIVE, BloodGroup.AB_NEGATIVE, BloodGroup.AB_POSITIVE],
-             [BloodGroup.B_NEGATIVE, BloodGroup.O_NEGATIVE],
-             [BloodGroup.B_NEGATIVE, BloodGroup.B_POSITIVE, BloodGroup.O_NEGATIVE, BloodGroup.O_POSITIVE],
-             [BloodGroup.B_NEGATIVE, BloodGroup.AB_NEGATIVE]),
-            (BloodGroup.B_POSITIVE, "B", "POSITIVE",
-             [BloodGroup.B_POSITIVE, BloodGroup.AB_POSITIVE],
-             [BloodGroup.B_POSITIVE, BloodGroup.B_NEGATIVE, BloodGroup.O_POSITIVE, BloodGroup.O_NEGATIVE],
-             [BloodGroup.B_POSITIVE, BloodGroup.O_POSITIVE],
-             [BloodGroup.B_POSITIVE, BloodGroup.AB_POSITIVE]),
-            (BloodGroup.AB_NEGATIVE, "AB", "NEGATIVE",
-             [BloodGroup.AB_NEGATIVE, BloodGroup.AB_POSITIVE],
-             [BloodGroup.AB_NEGATIVE, BloodGroup.A_NEGATIVE, BloodGroup.B_NEGATIVE, BloodGroup.O_NEGATIVE],
-             [BloodGroup.AB_NEGATIVE, BloodGroup.AB_POSITIVE, BloodGroup.A_NEGATIVE, BloodGroup.A_POSITIVE, BloodGroup.B_NEGATIVE, BloodGroup.B_POSITIVE, BloodGroup.O_NEGATIVE, BloodGroup.O_POSITIVE],
-             [BloodGroup.AB_NEGATIVE]),
-            (BloodGroup.AB_POSITIVE, "AB", "POSITIVE",
-             [BloodGroup.AB_POSITIVE],
-             [BloodGroup.AB_POSITIVE, BloodGroup.AB_NEGATIVE, BloodGroup.A_POSITIVE, BloodGroup.A_NEGATIVE, BloodGroup.B_POSITIVE, BloodGroup.B_NEGATIVE, BloodGroup.O_POSITIVE, BloodGroup.O_NEGATIVE],
-             [BloodGroup.AB_POSITIVE, BloodGroup.A_POSITIVE, BloodGroup.B_POSITIVE, BloodGroup.O_POSITIVE],
-             [BloodGroup.AB_POSITIVE]),
-        ]
-        from inventory.models import BloodType
-        for grp, abo, rh, dp, rp, dpl, rpl in bt_defs:
-            BloodType.objects.get_or_create(
+        # 1. Blood types & components
+        for grp, abo, rh, dp, rp, dpl, rpl in BLOOD_TYPES_SPEC:
+            _, created = BloodType.objects.get_or_create(
                 group=grp,
                 defaults={
                     "abo_type": abo,
@@ -181,111 +391,75 @@ class Command(BaseCommand):
                     "can_receive_plasma_from": rpl,
                 },
             )
+            if created:
+                c["blood_types_created"] += 1
 
-        # 2. Blood Components
-        comp_defs = [
-            (ComponentType.WHOLE_BLOOD, "Whole Blood", 35, 2.0, 6.0, False),
-            (ComponentType.PACKED_RED_BLOOD_CELLS, "Packed Red Blood Cells (PRBC)", 42, 2.0, 6.0, False),
-            (ComponentType.FRESH_FROZEN_PLASMA, "Fresh Frozen Plasma (FFP)", 365, -40.0, -18.0, False),
-            (ComponentType.PLATELET_CONCENTRATE, "Platelet Concentrate", 5, 20.0, 24.0, True),
-            (ComponentType.CRYOPRECIPITATE, "Cryoprecipitate", 365, -40.0, -18.0, False),
-        ]
         comp_map = {}
-        for code, name, shelf, tmin, tmax, agit in comp_defs:
-            obj, _ = BloodComponentType.objects.get_or_create(
+        for code, name, shelf, tmin, tmax, agitate in COMPONENTS_SPEC:
+            obj, created = BloodComponentType.objects.get_or_create(
                 code=code,
                 defaults={
                     "name": name,
                     "shelf_life_days": shelf,
                     "storage_temp_min": tmin,
                     "storage_temp_max": tmax,
-                    "requires_agitation": agit,
+                    "requires_agitation": agitate,
                 },
             )
             comp_map[code] = obj
-
-        # 3. Three Blood Banks matching FL Client Topology + BloodBankLocation profiles
-        banks_spec = [
-            ("BB-METRO-01", "Metro Central Blood Bank", "metro@demo-sbb.org", "+91-80-22001001",
-             "Fort Road, Victoria Campus", "Bengaluru", "Karnataka", "560002", Decimal("12.962000"), Decimal("77.575000"), 250, Decimal("6.00")),
-            ("BB-HERITAGE-02", "Heritage Regional Blood Bank", "heritage@demo-sbb.org", "+91-821-22002002",
-             "K.R. Hospital Road, Mandi Mohalla", "Mysuru", "Karnataka", "570001", Decimal("12.316000"), Decimal("76.650000"), 250, Decimal("6.00")),
-            ("BB-APEX-03", "Apex Regional Transfusion Center", "apex@demo-sbb.org", "+91-836-22003003",
-             "Gokul Road Medical Enclave", "Hubballi", "Karnataka", "580030", Decimal("15.364700"), Decimal("75.124000"), 450, Decimal("10.00")),
-        ]
-        banks = {}
-        for lic, name, email, phone, addr, city, state, postal, lat, lon, rad, max_h in banks_spec:
-            bank, created = BloodBank.objects.get_or_create(
-                license_number=lic,
-                defaults={
-                    "name": name,
-                    "contact_email": email,
-                    "contact_phone": phone,
-                    "address_line": addr,
-                    "city": city,
-                    "state": state,
-                    "postal_code": postal,
-                    "latitude": lat,
-                    "longitude": lon,
-                    "is_active": True,
-                },
-            )
             if created:
-                counts["blood_banks_created"] += 1
-            banks[lic] = bank
+                c["components_created"] += 1
+
+        # 2. Blood Banks & Locations
+        banks = []
+        for spec in DEMO_BLOOD_BANKS:
+            bb, created = BloodBank.objects.get_or_create(
+                license_number=spec["license_number"],
+                defaults=spec,
+            )
+            banks.append(bb)
+            if created:
+                c["blood_banks_created"] += 1
             _, loc_created = BloodBankLocation.objects.get_or_create(
-                blood_bank=bank,
+                blood_bank=bb,
                 defaults={
-                    "address_line": addr,
-                    "city": city,
-                    "state": state,
-                    "postal_code": postal,
-                    "latitude": lat,
-                    "longitude": lon,
-                    "service_radius_km": rad,
-                    "max_transit_time_hours": max_h,
-                    "is_interbank_sharing_enabled": True,
+                    "address_line": bb.address_line,
+                    "city": bb.city,
+                    "state": bb.state,
+                    "postal_code": bb.postal_code,
+                    "latitude": bb.latitude,
+                    "longitude": bb.longitude,
+                    "service_radius_km": 180,
+                    "max_transit_time_hours": 24,
                 },
             )
             if loc_created:
-                counts["locations_created"] += 1
+                c["locations_created"] += 1
 
-        # 4. Three Hospitals
-        hosps_spec = [
-            ("DEMO-HOSP-BLR-01", "Victoria Trauma Medical Center", 1, Decimal("12.963000"), Decimal("77.576000"), "+91-80-22110001", "Fort Road, Bengaluru"),
-            ("DEMO-HOSP-MYS-02", "Kaveri Multispecialty Hospital", 2, Decimal("12.320000"), Decimal("76.660000"), "+91-821-22110002", "Kuvempunagar, Mysuru"),
-            ("DEMO-HOSP-HUB-03", "North Karnataka Surgical Institute", 2, Decimal("15.352000"), Decimal("75.130000"), "+91-836-22110003", "Vidyanagar, Hubballi"),
-        ]
-        hosps = {}
-        for lic, name, tl, lat, lon, phone, addr in hosps_spec:
+        # 3. Hospitals
+        hospitals = []
+        for spec in DEMO_HOSPITALS:
             h, created = Hospital.objects.get_or_create(
-                license_number=lic,
-                defaults={
-                    "name": name,
-                    "trauma_level": tl,
-                    "latitude": lat,
-                    "longitude": lon,
-                    "contact_phone": phone,
-                    "address_line": addr,
-                    "is_active": True,
-                },
+                license_number=spec["license_number"],
+                defaults=spec,
             )
+            hospitals.append(h)
             if created:
-                counts["hospitals_created"] += 1
-            hosps[lic] = h
+                c["hospitals_created"] += 1
 
-        # 5. Storage Units & Temperature Logs (3 assets per bank)
-        storage = {}
-        for lic, bank in banks.items():
-            assets = [
-                ("PRBC Cooler A", Decimal("2.00"), Decimal("6.00"), 600, Decimal("4.10"), False, "Routine check in range."),
-                ("Platelet Agitator 1", Decimal("20.00"), Decimal("24.00"), 150, Decimal("22.00"), False, "Continuous agitation OK."),
-                ("Ultra-Low Freezer FFP", Decimal("-40.00"), Decimal("-18.00"), 350, Decimal("-28.50"), False, "Deep freeze nominal."),
-            ]
-            for uname, tmin, tmax, cap, reading, exc, note in assets:
-                su, su_created = StorageUnit.objects.get_or_create(
-                    blood_bank=bank,
-                    unit_name=uname,
+        # 4. Storage Units & Temp Logs (3 per bank = 15)
+        storage_by_bank = {}
+        su_templates = [
+            ("Cooler-PRBC-01", Decimal("2.00"), Decimal("6.00"), 120, Decimal("4.10")),
+            ("Freezer-FFP-01", Decimal("-30.00"), Decimal("-18.00"), 100, Decimal("-22.50")),
+            ("Agitator-PLT-01", Decimal("20.00"), Decimal("24.00"), 60, Decimal("22.00")),
+        ]
+        for bb in banks:
+            storage_by_bank[bb.id] = []
+            for label, tmin, tmax, cap, sample_temp in su_templates:
+                su, created = StorageUnit.objects.get_or_create(
+                    blood_bank=bb,
+                    unit_name=f"DEMO-{bb.city[:3].upper()}-{label}",
                     defaults={
                         "target_temp_min": tmin,
                         "target_temp_max": tmax,
@@ -293,413 +467,498 @@ class Command(BaseCommand):
                         "is_operational": True,
                     },
                 )
-                if su_created:
-                    counts["storage_units_created"] += 1
-                storage[(lic, uname)] = su
-                if not StorageTemperatureLog.objects.filter(storage_unit=su).exists():
+                storage_by_bank[bb.id].append(su)
+                if created:
+                    c["storage_units_created"] += 1
                     StorageTemperatureLog.objects.create(
                         storage_unit=su,
-                        temperature_c=reading,
-                        is_excursion=exc,
-                        notes=note,
+                        temperature_c=sample_temp,
+                        is_excursion=False,
+                        notes="Routine demo cold-chain verification",
                     )
-                    counts["temp_logs_created"] += 1
+                    c["temp_logs_created"] += 1
 
-        # 6. Users across all roles (never overwrites existing passwords/profiles)
-        def ensure_user(username, email, role, bank=None, hosp=None):
-            existing = CustomUser.objects.filter(username=username).first()
+        # 5. Staff & Admin Users (preserve existing dev accounts!)
+        def ensure_user(username, email, role, first, last, blood_bank=None, hospital=None):
+            existing = CustomUser.objects.filter(username__iexact=username).first()
             if existing:
                 return existing
-            counts["users_created"] += 1
-            return UserService.register_user(
+            u = CustomUser.objects.create_user(
                 username=username,
                 email=email,
-                password="Password@123!",
+                password=DEMO_PASSWORD,
+                first_name=first,
+                last_name=last,
                 role=role,
-                blood_bank=bank,
-                hospital=hosp,
+                blood_bank=blood_bank,
+                hospital=hospital,
+                is_active=True,
                 is_verified=True,
+                phone_number=f"+91-98{rng.randint(10000000, 99999999)}",
             )
+            c["users_created"] += 1
+            return u
 
-        sysadmin = ensure_user("demo_sysadmin", "sysadmin@demo-sbb.org", UserRole.SYSTEM_ADMIN)
-        admin_metro = ensure_user("demo_admin_metro", "admin.metro@demo-sbb.org", UserRole.BANK_ADMIN, bank=banks["BB-METRO-01"])
-        admin_heritage = ensure_user("demo_admin_heritage", "admin.heritage@demo-sbb.org", UserRole.BANK_ADMIN, bank=banks["BB-HERITAGE-02"])
-        admin_apex = ensure_user("demo_admin_apex", "admin.apex@demo-sbb.org", UserRole.BANK_ADMIN, bank=banks["BB-APEX-03"])
-        staff_metro = ensure_user("demo_staff_metro", "staff.metro@demo-sbb.org", UserRole.BANK_STAFF, bank=banks["BB-METRO-01"])
-        hosp_staff = ensure_user("demo_hosp_staff", "icu@demo-sbb.org", UserRole.HOSPITAL_STAFF, hosp=hosps["DEMO-HOSP-BLR-01"])
-        donor_user = ensure_user("demo_donor", "donor@demo-sbb.org", UserRole.DONOR)
+        bank_admins = []
+        bank_staff = []
+        for idx, bb in enumerate(banks):
+            slug = bb.city.lower()[:5]
+            if idx == 0:
+                admin = CustomUser.objects.filter(username="admin_apex").first() or ensure_user(
+                    f"demo_admin_{slug}", f"admin.{slug}.{idx}@demo-bloodbank.org",
+                    UserRole.BANK_ADMIN, "Apex", "Director", blood_bank=bb
+                )
+            else:
+                admin = ensure_user(
+                    f"demo_admin_{slug}_{idx}", f"admin.{slug}.{idx}@demo-bloodbank.org",
+                    UserRole.BANK_ADMIN, FIRST_NAMES[idx], LAST_NAMES[idx], blood_bank=bb
+                )
+            bank_admins.append(admin)
+            for s_idx in range(2):
+                st = ensure_user(
+                    f"demo_staff_{slug}_{idx}_{s_idx}",
+                    f"staff.{slug}.{idx}.{s_idx}@demo-bloodbank.org",
+                    UserRole.BANK_STAFF,
+                    FIRST_NAMES[(idx * 3 + s_idx + 10) % len(FIRST_NAMES)],
+                    LAST_NAMES[(idx * 2 + s_idx + 5) % len(LAST_NAMES)],
+                    blood_bank=bb,
+                )
+                bank_staff.append(st)
 
-        # Attach first temperature log recorder gracefully if missing
-        _ = (admin_apex, donor_user)
+        hospital_staff = []
+        for idx, h in enumerate(hospitals):
+            for s_idx in range(2):
+                st = ensure_user(
+                    f"demo_hosp_{idx}_{s_idx}",
+                    f"hosp.{idx}.{s_idx}@demo-hospital.org",
+                    UserRole.HOSPITAL_STAFF,
+                    FIRST_NAMES[(idx * 2 + s_idx + 20) % len(FIRST_NAMES)],
+                    LAST_NAMES[(idx * 3 + s_idx + 10) % len(LAST_NAMES)],
+                    hospital=h,
+                )
+                hospital_staff.append(st)
 
-        # 7. Synthetic Donors & Screenings
-        donors_spec = [
-            ("DEMO-NID-001", "Aarav", "Sharma", date(1992, 4, 10), "MALE", BloodGroup.O_NEGATIVE, False, ""),
-            ("DEMO-NID-002", "Meera", "Nair", date(1995, 8, 22), "FEMALE", BloodGroup.O_POSITIVE, False, ""),
-            ("DEMO-NID-003", "Rohan", "Kulkarni", date(1988, 12, 3), "MALE", BloodGroup.A_POSITIVE, False, ""),
-            ("DEMO-NID-004", "Divya", "Iyer", date(1994, 3, 14), "FEMALE", BloodGroup.B_POSITIVE, False, ""),
-            ("DEMO-NID-005", "Farhan", "Siddiqui", date(1990, 9, 28), "MALE", BloodGroup.AB_POSITIVE, False, ""),
-            ("DEMO-NID-006", "Sneha", "Patil", date(1997, 6, 17), "FEMALE", BloodGroup.A_NEGATIVE, False, ""),
-            ("DEMO-NID-007", "Karthik", "Rao", date(1991, 1, 9), "MALE", BloodGroup.B_NEGATIVE, False, ""),
-            ("DEMO-NID-008", "Lakshmi", "Menon", date(1993, 10, 5), "FEMALE", BloodGroup.AB_NEGATIVE, False, ""),
-            ("DEMO-NID-009", "Vikram", "Desai", date(1987, 5, 19), "MALE", BloodGroup.O_POSITIVE, True, "TTI reactive screening (hbsag_test) on unit DEMO-DISC-O-POS-01."),
-            ("DEMO-NID-010", "Ananya", "Joshi", date(1996, 11, 11), "FEMALE", BloodGroup.O_POSITIVE, False, ""),
-        ]
-        donors = {}
-        for nid, fn, ln, dob, gender, bg, deferred, d_reason in donors_spec:
+        # 6. Donation Camps (2 per bank = 10)
+        camps = []
+        for idx, bb in enumerate(banks):
+            for j in range(2):
+                start = today - timedelta(days=30 - j * 35)
+                camp, created = DonationCamp.objects.get_or_create(
+                    blood_bank=bb,
+                    camp_name=f"[DEMO] {bb.city} Community Drive #{j + 1}",
+                    defaults={
+                        "location_address": f"{bb.address_line}, {bb.city}",
+                        "start_date": start,
+                        "end_date": start + timedelta(days=2),
+                        "organized_by": f"{bb.name} Outreach Team",
+                    },
+                )
+                camps.append(camp)
+                if created:
+                    c["camps_created"] += 1
+
+        # 7. Donors (120) + 10 linked donor login accounts + screenings + appointments
+        donors = []
+        donor_users = []
+        for i in range(120):
+            bb = banks[i % len(banks)]
+            fn = FIRST_NAMES[i % len(FIRST_NAMES)]
+            ln = LAST_NAMES[(i * 7) % len(LAST_NAMES)]
+            bg = _weighted_choice(rng, BLOOD_GROUP_WEIGHTS)
+            is_eligible = (i % 9 != 0)
+            last_don = today - timedelta(days=rng.randint(20, 150)) if i % 2 == 0 else None
+            linked_user = None
+            if i < 10:
+                linked_user = ensure_user(
+                    f"demo_donor_{i + 1:02d}",
+                    f"donor.{i + 1:02d}@demo-bloodbank.org",
+                    UserRole.DONOR, fn, ln,
+                )
+                donor_users.append(linked_user)
             donor, created = Donor.objects.get_or_create(
-                national_id=nid,
+                national_id=f"NID-DEMO-{i + 1:04d}",
                 defaults={
+                    "user": linked_user,
                     "first_name": fn,
                     "last_name": ln,
-                    "date_of_birth": dob,
-                    "gender": gender,
+                    "date_of_birth": date(1975 + (i % 28), 1 + (i % 12), 1 + (i % 27)),
+                    "gender": "M" if i % 2 == 0 else "F",
                     "blood_group": bg,
-                    "last_donation_date": date.today() - timedelta(days=95),
-                    "is_permanently_deferred": deferred,
-                    "deferral_reason": d_reason,
-                    "registered_bank": banks["BB-METRO-01"],
+                    "registered_bank": bb,
+                    "is_permanently_deferred": (i % 18 == 0),
+                    "deferral_reason": "Permanent medical deferral (demo)" if (i % 18 == 0) else "",
+                    "last_donation_date": last_don,
                 },
             )
+            donors.append(donor)
             if created:
-                counts["donors_created"] += 1
-            donors[nid] = donor
+                c["donors_created"] += 1
+
+        # Screenings (1 per donor)
+        for i, donor in enumerate(donors):
             if not HealthScreening.objects.filter(donor=donor).exists():
                 HealthScreening.objects.create(
                     donor=donor,
-                    screened_by=staff_metro,
-                    weight_kg=68.0,
-                    hemoglobin_g_dl=14.1,
-                    systolic_bp=118,
-                    diastolic_bp=78,
-                    pulse_rate=72,
-                    is_eligible=not deferred,
-                    notes="Synthetic screening record." if not deferred else "Donor permanently deferred after reactive TTI.",
+                    screened_by=bank_staff[i % len(bank_staff)],
+                    weight_kg=Decimal(str(rng.randint(52, 88))),
+                    hemoglobin_g_dl=Decimal(str(round(rng.uniform(11.6, 15.8), 1))),
+                    systolic_bp=rng.randint(108, 132),
+                    diastolic_bp=rng.randint(68, 86),
+                    pulse_rate=rng.randint(64, 92),
+                    is_eligible=(not donor.is_permanently_deferred) and (i % 9 != 0),
+                    notes="Demo pre-donation vital screening",
                 )
+                c["screenings_created"] += 1
 
-        # 8. Camps & Donations
-        camp_metro, _ = DonationCamp.objects.get_or_create(
-            blood_bank=banks["BB-METRO-01"],
-            camp_name="Demo Regional Blood Drive 2026",
-            defaults={
-                "location_address": "Civic Plaza Hall, Bengaluru",
-                "start_date": date.today() - timedelta(days=7),
-                "end_date": date.today() - timedelta(days=5),
-                "target_units": 100,
-                "organized_by": "Demo Civic Trust",
-                "is_completed": True,
-            },
-        )
-        donations = {}
-        for idx, (nid, donor) in enumerate(donors.items()):
-            bank = banks["BB-METRO-01"] if idx < 6 else (banks["BB-HERITAGE-02"] if idx < 8 else banks["BB-APEX-03"])
-            din = f"DEMO-DIN-2026-{1001 + idx}"
-            rec, created = DonationRecord.objects.get_or_create(
-                donation_number=din,
+        # Appointments (60 across statuses)
+        appt_statuses = [
+            AppointmentStatus.REQUESTED, AppointmentStatus.CONFIRMED,
+            AppointmentStatus.COMPLETED, AppointmentStatus.CANCELLED,
+            AppointmentStatus.REJECTED,
+        ]
+        for i in range(60):
+            donor = donors[i % len(donors)]
+            bb = donor.registered_bank or banks[i % len(banks)]
+            sched = today + timedelta(days=(i % 21) - 10)
+            st = appt_statuses[i % len(appt_statuses)]
+            if not DonationAppointment.objects.filter(donor=donor, scheduled_date=sched).exists():
+                DonationAppointment.objects.create(
+                    donor=donor,
+                    blood_bank=bb,
+                    scheduled_date=sched,
+                    preferred_slot=rng.choice(["09:00-11:00", "11:00-13:00", "14:00-16:00"]),
+                    status=st,
+                    notes="Scheduled via demo seed",
+                    rejection_reason="Slot full" if st == AppointmentStatus.REJECTED else "",
+                )
+                c["appointments_created"] += 1
+
+        # 8. Donations (360) + Blood Units (360) + TTI panels + Inventory sync
+        status_choices = [
+            (UnitStatus.AVAILABLE, 62),
+            (UnitStatus.QUARANTINE, 12),
+            (UnitStatus.RESERVED, 10),
+            (UnitStatus.EXPIRED, 8),
+            (UnitStatus.ISSUED_PATIENT, 5),
+            (UnitStatus.DISCARDED_BIOHAZARD, 3),
+        ]
+        comp_codes = list(comp_map.keys())
+        touched_keys = set()
+
+        for i in range(360):
+            donor = donors[i % len(donors)]
+            bb = banks[i % len(banks)]
+            camp = camps[i % len(camps)] if i % 3 == 0 else None
+            comp_code = comp_codes[i % len(comp_codes)]
+            comp = comp_map[comp_code]
+            unit_status = _weighted_choice(rng, status_choices)
+            if unit_status == UnitStatus.EXPIRED:
+                coll_dt = now - timedelta(days=comp.shelf_life_days + rng.randint(2, 12))
+            else:
+                max_age = max(1, comp.shelf_life_days - 1)
+                coll_dt = now - timedelta(days=rng.randint(1, min(35, max_age)))
+            exp_dt = coll_dt + timedelta(days=comp.shelf_life_days)
+
+            don_num = f"DIN-DEMO-{i + 1:05d}"
+            don_rec, d_created = DonationRecord.objects.get_or_create(
+                donation_number=don_num,
                 defaults={
                     "donor": donor,
-                    "blood_bank": bank,
-                    "camp": camp_metro if bank == banks["BB-METRO-01"] else None,
-                    "phlebotomist": staff_metro,
-                    "volume_ml": 450,
-                    "donation_type": "VOLUNTARY",
+                    "blood_bank": bb,
+                    "camp": camp,
+                    "phlebotomist": bank_staff[i % len(bank_staff)],
+                    "collection_date": coll_dt,
+                    "volume_ml": 450 if comp_code == ComponentType.WHOLE_BLOOD else 300,
+                    "donation_type": "VOLUNTARY" if i % 4 != 0 else "REPLACEMENT",
                 },
             )
-            if created:
-                counts["donations_created"] += 1
-            donations[nid] = rec
+            if d_created:
+                c["donations_created"] += 1
 
-        # 9. Blood Units + Strict Fail-Closed 5-Marker TTI Screening Panels
-        prbc = comp_map[ComponentType.PACKED_RED_BLOOD_CELLS]
-        plt = comp_map[ComponentType.PLATELET_CONCENTRATE]
-        ffp = comp_map[ComponentType.FRESH_FROZEN_PLASMA]
-        wb = comp_map[ComponentType.WHOLE_BLOOD]
-
-        units_spec = [
-            # BB-METRO-01 (cleared AVAILABLE stock + imminent expiry + quarantine + discarded + expired)
-            ("DEMO-M-ON-01", "DEMO-NID-001", "BB-METRO-01", prbc, "PRBC Cooler A", BloodGroup.O_NEGATIVE, 300, UnitStatus.AVAILABLE, 3, 39, "CLEAR"),
-            ("DEMO-M-OP-01", "DEMO-NID-002", "BB-METRO-01", prbc, "PRBC Cooler A", BloodGroup.O_POSITIVE, 300, UnitStatus.AVAILABLE, 4, 38, "CLEAR"),
-            ("DEMO-M-OP-02", "DEMO-NID-002", "BB-METRO-01", prbc, "PRBC Cooler A", BloodGroup.O_POSITIVE, 300, UnitStatus.AVAILABLE, 39, 3, "CLEAR"),  # imminent expiry
-            ("DEMO-M-AP-01", "DEMO-NID-003", "BB-METRO-01", prbc, "PRBC Cooler A", BloodGroup.A_POSITIVE, 300, UnitStatus.AVAILABLE, 6, 36, "CLEAR"),
-            ("DEMO-M-BP-01", "DEMO-NID-004", "BB-METRO-01", prbc, "PRBC Cooler A", BloodGroup.B_POSITIVE, 300, UnitStatus.AVAILABLE, 5, 37, "CLEAR"),
-            ("DEMO-M-BP-PLT-01", "DEMO-NID-004", "BB-METRO-01", plt, "Platelet Agitator 1", BloodGroup.B_POSITIVE, 250, UnitStatus.AVAILABLE, 3, 2, "CLEAR"),  # expiring in 2d
-            ("DEMO-M-ABP-FFP-01", "DEMO-NID-005", "BB-METRO-01", ffp, "Ultra-Low Freezer FFP", BloodGroup.AB_POSITIVE, 200, UnitStatus.AVAILABLE, 12, 353, "CLEAR"),
-            ("DEMO-M-AN-01", "DEMO-NID-006", "BB-METRO-01", prbc, "PRBC Cooler A", BloodGroup.A_NEGATIVE, 300, UnitStatus.AVAILABLE, 2, 40, "CLEAR"),
-            ("DEMO-M-QUAR-01", "DEMO-NID-001", "BB-METRO-01", prbc, "PRBC Cooler A", BloodGroup.O_NEGATIVE, 300, UnitStatus.QUARANTINE, 1, 41, "PENDING"),
-            ("DEMO-M-QUAR-02", "DEMO-NID-003", "BB-METRO-01", wb, "PRBC Cooler A", BloodGroup.A_POSITIVE, 450, UnitStatus.QUARANTINE, 1, 34, "INDETERMINATE"),
-            ("DEMO-DISC-O-POS-01", "DEMO-NID-009", "BB-METRO-01", prbc, "PRBC Cooler A", BloodGroup.O_POSITIVE, 300, UnitStatus.DISCARDED_BIOHAZARD, 2, 40, "REACTIVE"),
-            ("DEMO-M-EXP-01", "DEMO-NID-003", "BB-METRO-01", prbc, "PRBC Cooler A", BloodGroup.A_POSITIVE, 300, UnitStatus.EXPIRED, 45, -3, "CLEAR"),
-
-            # BB-HERITAGE-02 (regional surplus partner)
-            ("DEMO-H-ON-01", "DEMO-NID-001", "BB-HERITAGE-02", prbc, "PRBC Cooler A", BloodGroup.O_NEGATIVE, 300, UnitStatus.AVAILABLE, 2, 40, "CLEAR"),
-            ("DEMO-H-ON-02", "DEMO-NID-001", "BB-HERITAGE-02", prbc, "PRBC Cooler A", BloodGroup.O_NEGATIVE, 300, UnitStatus.AVAILABLE, 5, 37, "CLEAR"),
-            ("DEMO-H-OP-01", "DEMO-NID-002", "BB-HERITAGE-02", prbc, "PRBC Cooler A", BloodGroup.O_POSITIVE, 300, UnitStatus.AVAILABLE, 4, 38, "CLEAR"),
-            ("DEMO-H-OP-02", "DEMO-NID-002", "BB-HERITAGE-02", prbc, "PRBC Cooler A", BloodGroup.O_POSITIVE, 300, UnitStatus.AVAILABLE, 7, 35, "CLEAR"),
-            ("DEMO-H-BN-01", "DEMO-NID-007", "BB-HERITAGE-02", prbc, "PRBC Cooler A", BloodGroup.B_NEGATIVE, 300, UnitStatus.AVAILABLE, 3, 39, "CLEAR"),
-            ("DEMO-H-ABN-FFP-01", "DEMO-NID-008", "BB-HERITAGE-02", ffp, "Ultra-Low Freezer FFP", BloodGroup.AB_NEGATIVE, 200, UnitStatus.AVAILABLE, 10, 355, "CLEAR"),
-            ("DEMO-H-PLT-01", "DEMO-NID-004", "BB-HERITAGE-02", plt, "Platelet Agitator 1", BloodGroup.B_POSITIVE, 250, UnitStatus.AVAILABLE, 2, 3, "CLEAR"),
-            ("DEMO-H-QUAR-01", "DEMO-NID-007", "BB-HERITAGE-02", prbc, "PRBC Cooler A", BloodGroup.B_NEGATIVE, 300, UnitStatus.QUARANTINE, 1, 41, "PENDING"),
-
-            # BB-APEX-03 (surgical hub stock)
-            ("DEMO-A-ON-01", "DEMO-NID-001", "BB-APEX-03", prbc, "PRBC Cooler A", BloodGroup.O_NEGATIVE, 300, UnitStatus.AVAILABLE, 4, 38, "CLEAR"),
-            ("DEMO-A-OP-01", "DEMO-NID-010", "BB-APEX-03", prbc, "PRBC Cooler A", BloodGroup.O_POSITIVE, 300, UnitStatus.AVAILABLE, 2, 40, "CLEAR"),
-            ("DEMO-A-OP-02", "DEMO-NID-010", "BB-APEX-03", prbc, "PRBC Cooler A", BloodGroup.O_POSITIVE, 300, UnitStatus.AVAILABLE, 6, 36, "CLEAR"),
-            ("DEMO-A-AP-01", "DEMO-NID-003", "BB-APEX-03", prbc, "PRBC Cooler A", BloodGroup.A_POSITIVE, 300, UnitStatus.AVAILABLE, 3, 39, "CLEAR"),
-            ("DEMO-A-BP-01", "DEMO-NID-004", "BB-APEX-03", prbc, "PRBC Cooler A", BloodGroup.B_POSITIVE, 300, UnitStatus.AVAILABLE, 5, 37, "CLEAR"),
-            ("DEMO-A-ABP-FFP-01", "DEMO-NID-005", "BB-APEX-03", ffp, "Ultra-Low Freezer FFP", BloodGroup.AB_POSITIVE, 200, UnitStatus.AVAILABLE, 15, 350, "CLEAR"),
-            ("DEMO-A-EXP-01", "DEMO-NID-004", "BB-APEX-03", plt, "Platelet Agitator 1", BloodGroup.B_POSITIVE, 250, UnitStatus.EXPIRED, 7, -2, "CLEAR"),
-        ]
-
-        touched_aggregates = set()
-        for barcode, nid, blic, comp, su_name, bg, vol, st, col_ago, exp_delta, tti_mode in units_spec:
-            bank = banks[blic]
-            su = storage[(blic, su_name)]
+            barcode = f"UNIT-DEMO-{i + 1:05d}"
+            su = storage_by_bank[bb.id][0 if comp_code in (ComponentType.PACKED_RED_BLOOD_CELLS, ComponentType.WHOLE_BLOOD) else (2 if comp_code == ComponentType.PLATELET_CONCENTRATE else 1)]
             unit, u_created = BloodUnit.objects.get_or_create(
                 unit_barcode=barcode,
                 defaults={
-                    "donation_record": donations[nid],
-                    "blood_bank": bank,
+                    "donation_record": don_rec,
+                    "blood_bank": bb,
                     "component_type": comp,
-                    "blood_group": bg,
-                    "volume_ml": vol,
+                    "blood_group": donor.blood_group,
+                    "volume_ml": don_rec.volume_ml,
+                    "collection_date": coll_dt,
+                    "expiry_date": exp_dt,
+                    "status": unit_status,
                     "storage_unit": su,
-                    "status": st,
-                    "collection_date": now - timedelta(days=col_ago),
-                    "expiry_date": now + timedelta(days=exp_delta),
                 },
             )
             if u_created:
-                counts["blood_units_created"] += 1
+                c["blood_units_created"] += 1
+                touched_keys.add((bb, donor.blood_group, comp))
 
-            if tti_mode == "CLEAR":
-                panel = dict(
-                    hiv_test=TestResult.NON_REACTIVE,
-                    hbsag_test=TestResult.NON_REACTIVE,
-                    hcv_test=TestResult.NON_REACTIVE,
-                    syphilis_test=TestResult.NON_REACTIVE,
-                    malaria_test=TestResult.NON_REACTIVE,
-                    overall_safe=True,
-                )
-            elif tti_mode == "INDETERMINATE":
-                panel = dict(
-                    hiv_test=TestResult.NON_REACTIVE,
-                    hbsag_test=TestResult.INDETERMINATE,
-                    hcv_test=TestResult.NON_REACTIVE,
-                    syphilis_test=TestResult.NON_REACTIVE,
-                    malaria_test=TestResult.NON_REACTIVE,
-                    overall_safe=False,
-                )
-            elif tti_mode == "REACTIVE":
-                panel = dict(
-                    hiv_test=TestResult.NON_REACTIVE,
-                    hbsag_test=TestResult.REACTIVE,
-                    hcv_test=TestResult.NON_REACTIVE,
-                    syphilis_test=TestResult.NON_REACTIVE,
-                    malaria_test=TestResult.NON_REACTIVE,
-                    overall_safe=False,
-                )
-            else:
-                panel = dict(
-                    hiv_test=TestResult.PENDING,
-                    hbsag_test=TestResult.PENDING,
-                    hcv_test=TestResult.PENDING,
-                    syphilis_test=TestResult.PENDING,
-                    malaria_test=TestResult.PENDING,
-                    overall_safe=False,
-                )
+                if unit_status == UnitStatus.QUARANTINE:
+                    InfectiousTestRecord.objects.create(
+                        blood_unit=unit,
+                        tested_by=bank_staff[i % len(bank_staff)],
+                        hiv_test=TestResult.PENDING,
+                        hbsag_test=TestResult.PENDING,
+                        hcv_test=TestResult.PENDING,
+                        syphilis_test=TestResult.PENDING,
+                        malaria_test=TestResult.PENDING,
+                        overall_safe=False,
+                    )
+                elif unit_status == UnitStatus.DISCARDED_BIOHAZARD:
+                    InfectiousTestRecord.objects.create(
+                        blood_unit=unit,
+                        tested_by=bank_staff[i % len(bank_staff)],
+                        hiv_test=TestResult.NON_REACTIVE,
+                        hbsag_test=TestResult.REACTIVE,
+                        hcv_test=TestResult.NON_REACTIVE,
+                        syphilis_test=TestResult.NON_REACTIVE,
+                        malaria_test=TestResult.NON_REACTIVE,
+                        overall_safe=False,
+                    )
+                    DiscardLog.objects.create(
+                        blood_unit=unit,
+                        discarded_by=bank_admins[i % len(bank_admins)],
+                        reason="Reactive TTI marker detected during mandatory screening",
+                        disposal_method="BIOHAZARD_INCINERATION",
+                    )
+                    c["discards_created"] += 1
+                else:
+                    InfectiousTestRecord.objects.create(
+                        blood_unit=unit,
+                        tested_by=bank_staff[i % len(bank_staff)],
+                        hiv_test=TestResult.NON_REACTIVE,
+                        hbsag_test=TestResult.NON_REACTIVE,
+                        hcv_test=TestResult.NON_REACTIVE,
+                        syphilis_test=TestResult.NON_REACTIVE,
+                        malaria_test=TestResult.NON_REACTIVE,
+                        overall_safe=True,
+                    )
+                c["tti_panels_created"] += 1
 
-            _, t_created = InfectiousTestRecord.objects.get_or_create(
-                blood_unit=unit,
-                defaults={"tested_by": staff_metro, **panel},
+        # Sync BloodInventory aggregates
+        for bb_obj, bg, comp_obj in touched_keys:
+            InventoryService.sync_inventory_aggregate(bb_obj, bg, comp_obj)
+
+        # 9. Hospital Blood Requisitions (60)
+        req_statuses = [
+            RequisitionStatus.PENDING, RequisitionStatus.APPROVED,
+            RequisitionStatus.PARTIALLY_ALLOCATED, RequisitionStatus.ALLOCATED,
+            RequisitionStatus.DISPATCHED, RequisitionStatus.COMPLETED,
+            RequisitionStatus.REJECTED, RequisitionStatus.CANCELLED,
+        ]
+        urgencies = [UrgencyLevel.ROUTINE, UrgencyLevel.URGENT, UrgencyLevel.EMERGENCY_CODE_RED]
+        for i in range(60):
+            h = hospitals[i % len(hospitals)]
+            bb = banks[i % len(banks)]
+            st = req_statuses[i % len(req_statuses)]
+            urg = urgencies[i % len(urgencies)]
+            req_num = f"REQ-DEMO-{i + 1:04d}"
+            req, created = BloodRequisition.objects.get_or_create(
+                requisition_number=req_num,
+                defaults={
+                    "hospital": h,
+                    "target_blood_bank": bb,
+                    "requested_by": hospital_staff[i % len(hospital_staff)],
+                    "approved_by": bank_admins[i % len(bank_admins)] if st not in (RequisitionStatus.PENDING, RequisitionStatus.CANCELLED) else None,
+                    "patient_token": f"PT-DEMO-{i + 1:04d}",
+                    "urgency": urg,
+                    "status": st,
+                    "required_by": now + timedelta(hours=rng.randint(4, 72)),
+                    "notes": "Demo hospital blood requisition",
+                },
             )
-            if t_created:
-                counts["tti_panels_created"] += 1
+            if created:
+                c["requisitions_created"] += 1
+                bg = _weighted_choice(rng, BLOOD_GROUP_WEIGHTS)
+                comp = comp_map[comp_codes[i % len(comp_codes)]]
+                units_req = rng.randint(1, 4)
+                units_alloc = (
+                    units_req if st in (RequisitionStatus.ALLOCATED, RequisitionStatus.DISPATCHED, RequisitionStatus.COMPLETED)
+                    else (max(1, units_req - 1) if st == RequisitionStatus.PARTIALLY_ALLOCATED else 0)
+                )
+                RequisitionItem.objects.create(
+                    requisition=req,
+                    blood_group=bg,
+                    component_type=comp,
+                    units_requested=units_req,
+                    units_allocated=units_alloc,
+                )
+                c["requisition_items_created"] += 1
 
-            if tti_mode == "REACTIVE":
-                DiscardLog.objects.get_or_create(
-                    blood_unit=unit,
+        # 10. Shortages (6), Surplus Listings (8), Inter-Bank Transfers (24)
+        shortages = []
+        for i in range(6):
+            bb = banks[i % len(banks)]
+            comp = comp_map[ComponentType.PACKED_RED_BLOOD_CELLS]
+            sr, created = ShortageReport.objects.get_or_create(
+                report_number=f"SHORT-DEMO-{i + 1:03d}",
+                defaults={
+                    "blood_bank": bb,
+                    "blood_group": BloodGroup.O_NEGATIVE if i % 2 == 0 else BloodGroup.AB_NEGATIVE,
+                    "component_type": comp,
+                    "units_needed": rng.randint(2, 6),
+                    "urgency": UrgencyLevel.EMERGENCY_CODE_RED if i % 2 == 0 else UrgencyLevel.URGENT,
+                    "reported_by": bank_admins[i % len(bank_admins)],
+                    "is_active": i < 4,
+                },
+            )
+            shortages.append(sr)
+            if created:
+                c["shortages_created"] += 1
+
+        for i in range(8):
+            bb = banks[(i + 1) % len(banks)]
+            bg = [BloodGroup.O_POSITIVE, BloodGroup.A_POSITIVE, BloodGroup.B_POSITIVE, BloodGroup.O_NEGATIVE][i % 4]
+            comp = comp_map[comp_codes[i % len(comp_codes)]]
+            _, created = SurplusListing.objects.get_or_create(
+                blood_bank=bb,
+                blood_group=bg,
+                component_type=comp,
+                defaults={
+                    "quantity_available": rng.randint(5, 20),
+                    "earliest_expiry": now + timedelta(days=rng.randint(3, 18)),
+                    "is_active": True,
+                },
+            )
+            if created:
+                c["surplus_created"] += 1
+
+        trf_statuses = [
+            TransferStatus.REQUESTED, TransferStatus.SUPPLIER_APPROVED,
+            TransferStatus.SUPPLIER_REJECTED, TransferStatus.REQUESTER_CONFIRMED,
+            TransferStatus.PACKAGED, TransferStatus.IN_TRANSIT,
+            TransferStatus.DELIVERED_VERIFIED, TransferStatus.CANCELLED,
+        ]
+        for i in range(24):
+            req_bank = banks[i % len(banks)]
+            sup_bank = banks[(i + 1) % len(banks)]
+            st = trf_statuses[i % len(trf_statuses)]
+            units_req = rng.randint(1, 5)
+            trf, created = BloodTransfer.objects.get_or_create(
+                request_number=f"TRF-DEMO-{i + 1:04d}",
+                defaults={
+                    "requesting_bank": req_bank,
+                    "supplying_bank": sup_bank,
+                    "blood_group": BloodGroup.O_NEGATIVE if i % 4 == 0 else _weighted_choice(rng, BLOOD_GROUP_WEIGHTS),
+                    "component_type": comp_map[ComponentType.PACKED_RED_BLOOD_CELLS if i % 2 == 0 else ComponentType.PLATELET_CONCENTRATE],
+                    "units_requested": units_req,
+                    "units_approved": units_req if st in (
+                        TransferStatus.SUPPLIER_APPROVED, TransferStatus.REQUESTER_CONFIRMED,
+                        TransferStatus.PACKAGED, TransferStatus.IN_TRANSIT, TransferStatus.DELIVERED_VERIFIED
+                    ) else 0,
+                    "priority": UrgencyLevel.EMERGENCY_CODE_RED if i % 3 == 0 else UrgencyLevel.URGENT,
+                    "status": st,
+                    "requester_officer": bank_admins[i % len(bank_admins)],
+                    "supplier_officer": bank_admins[(i + 1) % len(bank_admins)] if st != TransferStatus.REQUESTED else None,
+                    "clinical_justification": "Inter-bank shortage mitigation (demo scenario)",
+                    "rejection_reason": "Insufficient local reserve" if st == TransferStatus.SUPPLIER_REJECTED else "",
+                    "cancellation_reason": "Patient stabilized locally" if st == TransferStatus.CANCELLED else "",
+                    "shortage_report": shortages[i % len(shortages)] if i < len(shortages) else None,
+                },
+            )
+            if created:
+                c["transfers_created"] += 1
+                if st in (TransferStatus.IN_TRANSIT, TransferStatus.DELIVERED_VERIFIED):
+                    is_plt = trf.component_type.code == ComponentType.PLATELET_CONCENTRATE
+                    init_temp = Decimal("22.00") if is_plt else Decimal("4.20")
+                    disp = TransferDispatch.objects.create(
+                        transfer_request=trf,
+                        shipping_container_code=f"COOLBOX-DEMO-{i + 1:03d}",
+                        courier_service_name="MedEx ColdChain Logistics",
+                        courier_contact="+91-98000-00100",
+                        dispatch_temperature=init_temp,
+                        arrival_temperature=(init_temp + Decimal("0.30")) if st == TransferStatus.DELIVERED_VERIFIED else None,
+                        is_cold_chain_breached=False,
+                        receiving_officer=bank_admins[i % len(bank_admins)] if st == TransferStatus.DELIVERED_VERIFIED else None,
+                    )
+                    c["dispatches_created"] += 1
+                    for step in range(3):
+                        ColdChainLog.objects.create(
+                            dispatch=disp,
+                            temperature_celsius=init_temp + Decimal(str(round(rng.uniform(-0.4, 0.5), 2))),
+                            is_alert=False,
+                        )
+                        c["cold_chain_logs_created"] += 1
+
+        # 11. System Alerts (20) & User Notifications (120)
+        alert_specs = [
+            (AlertSeverity.CRITICAL, "[DEMO] Low O- Reserve Alert", "O- PRBC reserve fell below 4 units."),
+            (AlertSeverity.WARNING, "[DEMO] Units Expiring Within 5 Days", "Platelet units approaching shelf-life limit."),
+            (AlertSeverity.INFO, "[DEMO] Transfer Verified", "Inter-bank shipment passed cold-chain verification."),
+            (AlertSeverity.WARNING, "[DEMO] Elevated Requisition Volume", "Trauma center requests up 18% today."),
+        ]
+        for i in range(20):
+            bb = banks[i % len(banks)]
+            sev, title, msg = alert_specs[i % len(alert_specs)]
+            full_title = f"{title} #{i + 1}"
+            if not SystemAlert.objects.filter(blood_bank=bb, title=full_title).exists():
+                SystemAlert.objects.create(
+                    blood_bank=bb,
+                    severity=sev,
+                    title=full_title,
+                    message=msg,
+                    is_resolved=(i % 3 == 0),
+                )
+                c["alerts_created"] += 1
+
+        all_recipients = bank_admins + bank_staff + hospital_staff + donor_users
+        notif_templates = [
+            (NotificationCategory.INVENTORY_LOW, AlertSeverity.WARNING, "[DEMO] Low Stock Advisory", "Please review regional O- inventory levels.", "BloodUnit"),
+            (NotificationCategory.REQUISITION, AlertSeverity.INFO, "[DEMO] Requisition Status Update", "A blood requisition changed status.", "BloodRequisition"),
+            (NotificationCategory.TRANSFER, AlertSeverity.INFO, "[DEMO] Inter-Bank Transfer Update", "Transfer handshake advanced to next stage.", "BloodTransfer"),
+            (NotificationCategory.APPOINTMENT, AlertSeverity.INFO, "[DEMO] Donation Appointment Reminder", "Upcoming blood donation appointment confirmed.", "DonationAppointment"),
+            (NotificationCategory.EXPIRING, AlertSeverity.WARNING, "[DEMO] Expiry Watch", "Review units expiring within 5 days.", "BloodUnit"),
+            (NotificationCategory.ADMIN, AlertSeverity.INFO, "[DEMO] Federated Model Update", "Latest FedAvg global checkpoint summary available.", "CustomUser"),
+        ]
+        for i in range(120):
+            recip = all_recipients[i % len(all_recipients)]
+            cat, sev, title, msg, rel_type = notif_templates[i % len(notif_templates)]
+            full_title = f"{title} #{i + 1}"
+            if not UserNotification.objects.filter(recipient=recip, title=full_title).exists():
+                is_read = (i % 2 == 0)
+                UserNotification.objects.create(
+                    recipient=recip,
+                    blood_bank=recip.blood_bank,
+                    category=cat,
+                    severity=sev,
+                    title=full_title,
+                    message=msg,
+                    related_object_type=rel_type,
+                    is_read=is_read,
+                    read_at=now - timedelta(hours=rng.randint(1, 24)) if is_read else None,
+                )
+                c["notifications_created"] += 1
+
+        # 12. Historical Analytics Summaries (30 days per bank + transfer metrics)
+        for day_offset in range(30):
+            d = today - timedelta(days=day_offset)
+            for bb in banks:
+                _, created = InventoryAuditSummary.objects.get_or_create(
+                    blood_bank=bb,
+                    date=d,
                     defaults={
-                        "discarded_by": staff_metro,
-                        "reason": "TTI_REACTIVE_POSITIVE",
-                        "disposal_method": "AUTOCLAVE_INCINERATION_BIOHAZARD",
+                        "total_units_in_stock": rng.randint(45, 95),
+                        "units_collected": rng.randint(6, 20),
+                        "units_issued": rng.randint(5, 18),
+                        "units_expired": rng.randint(0, 4),
+                        "units_transferred": rng.randint(0, 5),
                     },
                 )
-
-            touched_aggregates.add((bank.id, bank, bg, comp))
-
-        for _, bank, bg, comp in touched_aggregates:
-            InventoryService.sync_inventory_aggregate(bank, bg, comp)
-
-        # 10. Blood Requisitions (1 allocated via RequisitionService, 1 pending, 1 approved)
-        req1, r1_created = BloodRequisition.objects.get_or_create(
-            requisition_number="DEMO-REQ-2026-0001",
-            defaults={
-                "hospital": hosps["DEMO-HOSP-BLR-01"],
-                "target_blood_bank": banks["BB-METRO-01"],
-                "requested_by": hosp_staff,
-                "patient_token": "DEMO-PT-TRAUMA-101",
-                "urgency": UrgencyLevel.EMERGENCY_CODE_RED,
-                "status": RequisitionStatus.PENDING,
-                "required_by": now + timedelta(hours=3),
-            },
-        )
-        if r1_created:
-            counts["requisitions_created"] += 1
-            item1 = RequisitionItem.objects.create(
-                requisition=req1,
-                blood_group=BloodGroup.O_NEGATIVE,
-                component_type=prbc,
-                units_requested=1,
+                if created:
+                    c["audit_summaries_created"] += 1
+            _, tm_created = TransferMetric.objects.get_or_create(
+                date=d,
+                defaults={
+                    "total_transfers_completed": rng.randint(0, 2),
+                    "units_moved": rng.randint(0, 8),
+                    "average_transit_hours": Decimal(str(round(rng.uniform(2.5, 9.5), 1))),
+                    "cold_chain_breaches_detected": 0,
+                    "estimated_wastage_prevented_units": rng.randint(0, 4),
+                },
             )
-            unit_to_alloc = BloodUnit.objects.filter(unit_barcode="DEMO-M-ON-01", status=UnitStatus.AVAILABLE).first()
-            if unit_to_alloc:
-                RequisitionService.allocate_unit_to_item(item1, unit_to_alloc, allocated_by=staff_metro)
+            if tm_created:
+                c["transfer_metrics_created"] += 1
 
-        req2, r2_created = BloodRequisition.objects.get_or_create(
-            requisition_number="DEMO-REQ-2026-0002",
-            defaults={
-                "hospital": hosps["DEMO-HOSP-BLR-01"],
-                "target_blood_bank": banks["BB-METRO-01"],
-                "requested_by": hosp_staff,
-                "patient_token": "DEMO-PT-SURG-204",
-                "urgency": UrgencyLevel.URGENT,
-                "status": RequisitionStatus.APPROVED,
-                "approved_by": admin_metro,
-                "approved_at": now - timedelta(hours=1),
-                "required_by": now + timedelta(hours=12),
-            },
-        )
-        if r2_created:
-            counts["requisitions_created"] += 1
-            RequisitionItem.objects.create(
-                requisition=req2,
-                blood_group=BloodGroup.A_POSITIVE,
-                component_type=prbc,
-                units_requested=2,
-            )
-
-        # 11. Shortage Report, Surplus Listing & Inter-Bank Transfers
-        shortage1, s1_created = ShortageReport.objects.get_or_create(
-            report_number="DEMO-SHT-2026-0001",
-            defaults={
-                "blood_bank": banks["BB-METRO-01"],
-                "blood_group": BloodGroup.O_NEGATIVE,
-                "component_type": prbc,
-                "units_needed": 2,
-                "urgency": UrgencyLevel.URGENT,
-                "clinical_reason": "Level-1 trauma reserve replenishment after emergency allocation.",
-                "reported_by": admin_metro,
-                "is_active": True,
-            },
-        )
-        if s1_created:
-            counts["shortages_created"] += 1
-
-        _, sur_created = SurplusListing.objects.get_or_create(
-            blood_bank=banks["BB-HERITAGE-02"],
-            blood_group=BloodGroup.O_NEGATIVE,
-            component_type=prbc,
-            is_active=True,
-            defaults={
-                "quantity_available": 2,
-                "earliest_expiry": now + timedelta(days=37),
-            },
-        )
-        if sur_created:
-            counts["surplus_created"] += 1
-
-        tr1, tr1_created = BloodTransfer.objects.get_or_create(
-            request_number="DEMO-TRF-2026-0001",
-            defaults={
-                "requesting_bank": banks["BB-METRO-01"],
-                "supplying_bank": banks["BB-HERITAGE-02"],
-                "blood_group": BloodGroup.O_NEGATIVE,
-                "component_type": prbc,
-                "units_requested": 1,
-                "priority": UrgencyLevel.URGENT,
-                "status": TransferStatus.REQUESTED,
-                "requester_officer": admin_metro,
-                "clinical_justification": "Replenishing universal donor trauma stock.",
-                "shortage_report": shortage1,
-            },
-        )
-        if tr1_created:
-            counts["transfers_created"] += 1
-            TransferRecommendation.objects.create(
-                transfer_request=tr1,
-                distance_km=Decimal("127.80"),
-                estimated_transit_hours=Decimal("2.84"),
-                compatibility_score=Decimal("1.00"),
-                shelf_life_margin_hours=Decimal("880.00"),
-                composite_tfi_score=Decimal("0.84"),
-            )
-            TransferApproval.objects.create(
-                transfer=tr1,
-                approver=admin_metro,
-                stage=TransferApproval.Stage.REQUEST_INITIATION,
-                decision=TransferApproval.Decision.APPROVED,
-                digital_signature_hash=TransferService.generate_signature_hash(
-                    str(tr1.id), "REQUEST_INITIATION", "APPROVED", str(admin_metro.id)
-                ),
-                comments="Synthetic demo initiation signature.",
-                clinical_crossmatch_acknowledged=True,
-            )
-
-        tr2, tr2_created = BloodTransfer.objects.get_or_create(
-            request_number="DEMO-TRF-2026-0002",
-            defaults={
-                "requesting_bank": banks["BB-METRO-01"],
-                "supplying_bank": banks["BB-HERITAGE-02"],
-                "blood_group": BloodGroup.O_POSITIVE,
-                "component_type": prbc,
-                "units_requested": 1,
-                "units_approved": 1,
-                "priority": UrgencyLevel.ROUTINE,
-                "status": TransferStatus.IN_TRANSIT,
-                "requester_officer": admin_metro,
-                "supplier_officer": admin_heritage,
-                "clinical_justification": "Scheduled surgical balancing transfer.",
-            },
-        )
-        if tr2_created:
-            counts["transfers_created"] += 1
-            transit_unit = BloodUnit.objects.filter(unit_barcode="DEMO-H-OP-02").first()
-            if transit_unit:
-                transit_unit.status = UnitStatus.IN_TRANSIT
-                transit_unit.save(update_fields=["status", "updated_at"])
-                BloodTransferItem.objects.get_or_create(
-                    transfer=tr2,
-                    blood_unit=transit_unit,
-                    defaults={"status": "IN_TRANSIT", "notes": "Synthetic demo unit in cold box."},
-                )
-                InventoryService.sync_inventory_aggregate(banks["BB-HERITAGE-02"], BloodGroup.O_POSITIVE, prbc)
-            dispatch = TransferDispatch.objects.create(
-                transfer_request=tr2,
-                shipping_container_code="DEMO-COOLBOX-01",
-                courier_service_name="MedEx Cold Courier (Demo)",
-                courier_contact="+91-80-22990000",
-                dispatch_temperature=Decimal("4.20"),
-                is_cold_chain_breached=False,
-            )
-            ColdChainLog.objects.create(
-                dispatch=dispatch,
-                temperature_celsius=Decimal("4.50"),
-                is_alert=False,
-            )
-
-        # 12. System Alerts
-        alerts_spec = [
-            (banks["BB-METRO-01"], AlertSeverity.WARNING, "Imminent Expiry: DEMO-M-BP-PLT-01", "Platelet unit DEMO-M-BP-PLT-01 expires within 2 days. Prioritize issue or inter-bank sharing."),
-            (banks["BB-METRO-01"], AlertSeverity.CRITICAL, "TTI Reactive Discard: DEMO-DISC-O-POS-01", "Unit DEMO-DISC-O-POS-01 tested HBsAg REACTIVE; discarded and donor DEMO-NID-009 permanently deferred."),
-            (banks["BB-METRO-01"], AlertSeverity.INFO, "Demo Network Initialized", "Synthetic demonstration data loaded with fail-closed 5-marker TTI panels."),
-        ]
-        for bank, sev, title, msg in alerts_spec:
-            _, a_created = SystemAlert.objects.get_or_create(
-                blood_bank=bank,
-                title=title,
-                defaults={"severity": sev, "message": msg, "is_resolved": False},
-            )
-            if a_created:
-                counts["alerts_created"] += 1
-
-        _ = sysadmin
+        return c

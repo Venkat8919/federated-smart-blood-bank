@@ -2,6 +2,7 @@
 Donor Profiles, Health Screenings & Deferral Management
 """
 
+from decimal import Decimal
 from django.db import models
 from django.conf import settings
 from django.core.validators import MinValueValidator
@@ -70,13 +71,13 @@ class HealthScreening(TimeStampedUUIDModel):
     weight_kg = models.DecimalField(
         max_digits=5,
         decimal_places=2,
-        validators=[MinValueValidator(45.0)],
+        validators=[MinValueValidator(Decimal("45.0"))],
         help_text="Donor weight (minimum 45 kg required)."
     )
     hemoglobin_g_dl = models.DecimalField(
         max_digits=4,
         decimal_places=2,
-        validators=[MinValueValidator(12.0)],
+        validators=[MinValueValidator(Decimal("12.0"))],
         help_text="Hemoglobin level in g/dL (minimum 12.0 g/dL required)."
     )
     systolic_bp = models.PositiveIntegerField(help_text="Systolic blood pressure (mmHg).")

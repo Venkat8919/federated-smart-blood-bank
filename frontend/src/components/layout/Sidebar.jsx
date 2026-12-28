@@ -182,7 +182,9 @@ export const Sidebar = ({ isOpen, onClose }) => {
           allowedRoles: [
             USER_ROLES.SYSTEM_ADMIN,
             USER_ROLES.BANK_ADMIN,
-            "SUPER_ADMIN"
+            USER_ROLES.BANK_STAFF,
+            "SUPER_ADMIN",
+            "LAB_TECH"
           ]
         },
         {

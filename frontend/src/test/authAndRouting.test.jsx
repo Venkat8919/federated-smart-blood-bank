@@ -167,8 +167,8 @@ describe('AuthContext, ProtectedRoute & Role-Based Navigation', () => {
       },
       {
         role: 'BANK_STAFF',
-        visible: ['Blood Inventory', 'Blood Requests', 'Inter-Bank Sharing', 'Transfer Tracking', 'Demand Prediction'],
-        hidden: ['Federated Learning', 'Admin Console'],
+        visible: ['Blood Inventory', 'Blood Requests', 'Inter-Bank Sharing', 'Transfer Tracking', 'Demand Prediction', 'Federated Learning'],
+        hidden: ['Admin Console'],
       },
       {
         role: 'BANK_ADMIN',

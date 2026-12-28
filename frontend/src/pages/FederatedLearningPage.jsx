@@ -25,6 +25,7 @@ import { BankNetworkPanel } from "../components/federated/BankNetworkPanel";
 import { LoadingSpinner } from "../components/common/LoadingSpinner";
 import { ErrorAlert } from "../components/common/ErrorAlert";
 import { EmptyState } from "../components/common/EmptyState";
+import { CopyButton } from "../components/common/CopyButton";
 import {
   LineChart,
   Line,
@@ -215,11 +216,21 @@ export const FederatedLearningPage = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-bold border ${
+              isSystemAdmin
+                ? "bg-purple-50 text-purple-700 border-purple-200"
+                : "bg-slate-100 text-slate-700 border-slate-200"
+            }`}
+          >
+            <ShieldCheck className="w-3.5 h-3.5" />
+            {isSystemAdmin ? "Full Admin Control" : "View-Only Monitoring"}
+          </span>
           <button
             onClick={fetchData}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition disabled:opacity-50 cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             Refresh
@@ -232,6 +243,35 @@ export const FederatedLearningPage = () => {
           </span>
         </div>
       </div>
+
+      {/* Explicit Data Source Indicator: Live Run vs Simulation Artifact */}
+      {source && (
+        <div
+          className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-2.5 rounded-xl border text-xs ${
+            String(source).includes("SIMULATION") || String(server_status).includes("OFFLINE")
+              ? "bg-amber-50 border-amber-200 text-amber-900"
+              : "bg-emerald-50 border-emerald-200 text-emerald-900"
+          }`}
+        >
+          <div className="flex items-center gap-2 font-semibold">
+            {String(source).includes("SIMULATION") || String(server_status).includes("OFFLINE") ? (
+              <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            )}
+            <span>
+              {String(source).includes("SIMULATION") || String(server_status).includes("OFFLINE")
+                ? "Displaying previously recorded simulation artifact metrics (not a live Flower training session)."
+                : `Displaying live database-backed Flower training run${experiment_name ? `: ${experiment_name}` : ""}.`}
+            </span>
+          </div>
+          {!isSystemAdmin && (
+            <span className="text-[11px] font-medium text-slate-600 shrink-0">
+              Starting runs, rollbacks, and identity changes require System Admin.
+            </span>
+          )}
+        </div>
+      )}
 
       <ErrorAlert message={error} onDismiss={() => setError(null)} />
       {actionNotice && (
@@ -602,9 +642,17 @@ export const FederatedLearningPage = () => {
                 <h3 className="text-sm font-bold text-slate-800">
                   Global vs. Local &amp; Centralized Model Evaluation (7-Day Holdout)
                 </h3>
-                <p className="text-[11px] text-slate-500">
-                  Dataset: {evaluation.dataset_label || "SYNTHETIC_BENCHMARK"}
-                  {evaluation.model_version_tag ? ` · Active benchmark tag: ${evaluation.model_version_tag}` : ""}
+                <p className="text-[11px] text-slate-500 flex items-center gap-1 flex-wrap">
+                  <span>
+                    Dataset: {evaluation.dataset_label || "SYNTHETIC_BENCHMARK"}
+                    {evaluation.model_version_tag ? ` · Active benchmark tag: ${evaluation.model_version_tag}` : ""}
+                  </span>
+                  {lifecycle?.active_checkpoint_sha256 && (
+                    <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-slate-500">
+                      · SHA: {String(lifecycle.active_checkpoint_sha256).slice(0, 12)}…
+                      <CopyButton value={lifecycle.active_checkpoint_sha256} label="Copy active model SHA-256" />
+                    </span>
+                  )}
                 </p>
               </div>
             </div>

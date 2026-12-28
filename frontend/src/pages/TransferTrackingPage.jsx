@@ -31,6 +31,7 @@ import { LoadingSpinner } from "../components/common/LoadingSpinner";
 import { EmptyState } from "../components/common/EmptyState";
 import { ErrorAlert } from "../components/common/ErrorAlert";
 import { Badge } from "../components/common/Badge";
+import { CopyButton } from "../components/common/CopyButton";
 import { TransferStatuses } from "../utils/constants";
 import { formatDateTime } from "../utils/formatters";
 import {
@@ -64,6 +65,20 @@ const CANCELLABLE_STATUSES = [
   "REQUESTER_CONFIRMED",
   "PACKAGED"
 ];
+
+const LIFECYCLE_STEPS = [
+  { key: "REQUESTED", label: "Requested" },
+  { key: "SUPPLIER_APPROVED", label: "Approved" },
+  { key: "REQUESTER_CONFIRMED", label: "Confirmed" },
+  { key: "PACKAGED", label: "Packaged" },
+  { key: "IN_TRANSIT", label: "In Transit" },
+  { key: "DELIVERED_VERIFIED", label: "Verified" },
+];
+
+const getLifecycleStepIndex = (status) => {
+  if (status === "PROPOSED") return 0;
+  return LIFECYCLE_STEPS.findIndex((step) => step.key === status);
+};
 
 export const TransferTrackingPage = () => {
   const { user, isSystemAdmin } = useAuth();
@@ -323,6 +338,7 @@ export const TransferTrackingPage = () => {
                       <span className="font-mono font-bold text-base text-slate-900">
                         {trf.transfer_number}
                       </span>
+                      <CopyButton value={trf.transfer_number} label="Copy transfer number" />
                       <Badge status={trf.status}>{trf.status_display}</Badge>
                       <Badge urgency={trf.priority}>{trf.priority_display}</Badge>
                     </div>
@@ -410,6 +426,52 @@ export const TransferTrackingPage = () => {
                     )}
                   </div>
                 </div>
+
+                {/* 6-Step Dual-Party Transfer Lifecycle Timeline */}
+                {(() => {
+                  const isTerminalFail = ["SUPPLIER_REJECTED", "REJECTED_ON_ARRIVAL", "CANCELLED"].includes(trf.status);
+                  const currentStepIdx = getLifecycleStepIndex(trf.status);
+                  if (isTerminalFail) {
+                    return (
+                      <div className="px-3.5 py-2 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-800 flex items-center gap-2">
+                        <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                        Transfer halted: {trf.status_display || trf.status}
+                      </div>
+                    );
+                  }
+                  return (
+                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 py-1" aria-label="Transfer lifecycle timeline">
+                      {LIFECYCLE_STEPS.map((step, idx) => {
+                        const isCompleted = currentStepIdx > idx || trf.status === "DELIVERED_VERIFIED";
+                        const isCurrent = currentStepIdx === idx && trf.status !== "DELIVERED_VERIFIED";
+                        return (
+                          <div key={step.key} className="flex flex-col items-center text-center gap-1">
+                            <div
+                              className={`w-full h-1.5 rounded-full transition-colors ${
+                                isCompleted
+                                  ? "bg-emerald-500"
+                                  : isCurrent
+                                  ? "bg-rose-500"
+                                  : "bg-slate-200"
+                              }`}
+                            />
+                            <span
+                              className={`text-[10px] font-semibold tracking-wide ${
+                                isCompleted
+                                  ? "text-emerald-700"
+                                  : isCurrent
+                                  ? "text-rose-700"
+                                  : "text-slate-400"
+                              }`}
+                            >
+                              {step.label}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
 
                 {/* Details Grid */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">

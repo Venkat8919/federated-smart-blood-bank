@@ -8,6 +8,7 @@ import {
   getStoredTokens,
   logoutUser
 } from "../api/auth";
+import { extractApiError } from "../api/client";
 import { USER_ROLES } from "../utils/constants";
 
 const AuthContext = createContext(null);
@@ -53,23 +54,28 @@ export const AuthProvider = ({ children }) => {
     setAuthError(null);
     try {
       const data = await loginUser(credentials);
-      if (data.tokens) {
-        storeTokens(data.tokens.access, data.tokens.refresh);
+      if (!data?.tokens?.access) {
+        throw new Error("Invalid server response: missing authentication token.");
       }
+      storeTokens(data.tokens.access, data.tokens.refresh);
       const profile = data.user || (await getCurrentUserProfile());
+      if (!profile) {
+        throw new Error("Invalid server response: missing user profile.");
+      }
       setUser(profile);
       setLoading(false);
       return profile;
     } catch (err) {
       setLoading(false);
-      const msg =
-        err.response?.data?.detail ||
-        err.response?.data?.non_field_errors?.[0] ||
-        err.response?.data?.error ||
-        err.message ||
-        "Authentication failed. Please verify your credentials.";
+      const msg = extractApiError(
+        err,
+        "Authentication failed. Please verify your credentials."
+      );
       setAuthError(msg);
-      throw new Error(msg);
+      const enriched = new Error(msg);
+      enriched.status = err?.response?.status;
+      enriched.response = err?.response;
+      throw enriched;
     }
   };
 
@@ -78,23 +84,28 @@ export const AuthProvider = ({ children }) => {
     setAuthError(null);
     try {
       const data = await registerUser(userData);
-      if (data.tokens) {
-        storeTokens(data.tokens.access, data.tokens.refresh);
+      if (!data?.tokens?.access) {
+        throw new Error("Invalid server response: missing authentication token.");
       }
+      storeTokens(data.tokens.access, data.tokens.refresh);
       const profile = data.user || (await getCurrentUserProfile());
+      if (!profile) {
+        throw new Error("Invalid server response: missing user profile.");
+      }
       setUser(profile);
       setLoading(false);
       return profile;
     } catch (err) {
       setLoading(false);
-      const msg =
-        err.response?.data?.detail ||
-        err.response?.data?.non_field_errors?.[0] ||
-        err.response?.data?.error ||
-        err.message ||
-        "Registration failed. Please check the provided information.";
+      const msg = extractApiError(
+        err,
+        "Registration failed. Please check the provided information."
+      );
       setAuthError(msg);
-      throw new Error(msg);
+      const enriched = new Error(msg);
+      enriched.status = err?.response?.status;
+      enriched.response = err?.response;
+      throw enriched;
     }
   };
 

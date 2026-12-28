@@ -6,7 +6,8 @@ import {
   Info,
   CheckCircle2,
   Clock,
-  RefreshCw
+  RefreshCw,
+  ArrowRight
 } from "lucide-react";
 import {
   getNotifications,
@@ -17,6 +18,7 @@ import {
   markAllUserNotificationsRead
 } from "../api/notifications";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 import { SearchFilterBar } from "../components/common/SearchFilterBar";
 import { LoadingSpinner } from "../components/common/LoadingSpinner";
 import { EmptyState } from "../components/common/EmptyState";
@@ -26,6 +28,7 @@ import { formatDateTime } from "../utils/formatters";
 
 export const NotificationsPage = () => {
   const { user } = useAuth();
+  const toast = useToast();
   const isBankOperator = [
     "SYSTEM_ADMIN",
     "SUPER_ADMIN",
@@ -67,10 +70,24 @@ export const NotificationsPage = () => {
     }
   }, [isBankOperator]);
 
+  const getRelatedRoute = (note) => {
+    const type = note?.related_object_type;
+    if (!type) return null;
+    if (type === "BloodRequisition") return "/requests";
+    if (type === "BloodTransfer" || type === "TransferDispatch") return isBankOperator ? "/transfers" : null;
+    if (type === "StorageUnit") return isBankOperator ? "/storage" : null;
+    if (type === "DonationAppointment" || type === "Donor" || type === "HealthScreening") {
+      return isBankOperator ? "/donors" : "/donor-portal";
+    }
+    if (type === "CustomUser") return isBankOperator ? "/profile" : "/profile";
+    return null;
+  };
+
   const handleMarkRead = async (id) => {
     try {
       const updated = await markUserNotificationRead(id);
       setPersonalNotes((prev) => prev.map((n) => (n.id === id ? updated : n)));
+      window.dispatchEvent(new Event("notifications:updated"));
     } catch (err) {
       setError(err.message || "Failed to mark notification read.");
     }
@@ -80,8 +97,12 @@ export const NotificationsPage = () => {
     try {
       await markAllUserNotificationsRead();
       setPersonalNotes((prev) => prev.map((n) => ({ ...n, is_read: true })));
+      window.dispatchEvent(new Event("notifications:updated"));
+      toast.success("All personal notifications marked as read.");
     } catch (err) {
-      setError(err.message || "Failed to mark all notifications read.");
+      const msg = err.message || "Failed to mark all notifications read.";
+      setError(msg);
+      toast.error(msg);
     }
   };
 
@@ -211,14 +232,25 @@ export const NotificationsPage = () => {
                   <p className="text-xs text-slate-600 mt-1">{n.message}</p>
                   <p className="text-[11px] text-slate-400 mt-1">{formatDateTime(n.created_at)}</p>
                 </div>
-                {!n.is_read && (
-                  <button
-                    onClick={() => handleMarkRead(n.id)}
-                    className="px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg hover:bg-slate-100 shrink-0"
-                  >
-                    Mark Read
-                  </button>
-                )}
+                <div className="flex items-center gap-2 shrink-0">
+                  {getRelatedRoute(n) && (
+                    <Link
+                      to={getRelatedRoute(n)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 transition"
+                    >
+                      Open
+                      <ArrowRight className="w-3 h-3" />
+                    </Link>
+                  )}
+                  {!n.is_read && (
+                    <button
+                      onClick={() => handleMarkRead(n.id)}
+                      className="px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg hover:bg-slate-100 transition cursor-pointer"
+                    >
+                      Mark Read
+                    </button>
+                  )}
+                </div>
               </div>
             ))
           )}

@@ -170,11 +170,22 @@ export const DemandPredictionPage = () => {
       </div>
 
       {/* Non-autonomous DSS disclaimer + honest data provenance */}
-      <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 flex items-start gap-2.5 text-xs">
-        <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-        <span>
-          <strong>Decision-Support Notice:</strong> Forecasts come directly from loaded trained checkpoints ({summary?.model_version_tag || selectedModel}, mode: <strong>{formatEnumLabel(summary?.forecast_mode, FORECAST_MODE_LABELS, "N/A")}</strong>). Data source: <strong>{formatEnumLabel(data?.data_source, DATA_SOURCE_LABELS, "Unknown Source")}</strong> ({data?.live_db_days_available ?? 0} live PostgreSQL days available). {data?.bank_mapping_note || ""}
-        </span>
+      <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+        <div className="flex items-start gap-2.5">
+          <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+          <span>
+            <strong>Decision-Support Notice:</strong> Forecasts come directly from loaded trained checkpoints ({summary?.model_version_tag || selectedModel}, mode: <strong>{formatEnumLabel(summary?.forecast_mode, FORECAST_MODE_LABELS, "N/A")}</strong>). Data source: <strong>{formatEnumLabel(data?.data_source, DATA_SOURCE_LABELS, "Unknown Source")}</strong> ({data?.live_db_days_available ?? 0} live PostgreSQL days available). {data?.bank_mapping_note || ""}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => fetchPredictions(selectedHorizon, selectedModel)}
+          disabled={loading}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-amber-100/60 text-amber-900 border border-amber-300 rounded-lg font-semibold shrink-0 transition cursor-pointer disabled:opacity-50"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+          Refresh
+        </button>
       </div>
 
       <ErrorAlert message={error} onDismiss={() => setError(null)} />

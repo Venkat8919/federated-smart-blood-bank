@@ -21,6 +21,7 @@ import { LoadingSpinner } from "../components/common/LoadingSpinner";
 import { EmptyState } from "../components/common/EmptyState";
 import { ErrorAlert } from "../components/common/ErrorAlert";
 import { Badge } from "../components/common/Badge";
+import { CopyButton } from "../components/common/CopyButton";
 import { BLOOD_GROUPS } from "../utils/constants";
 import { formatDateTime, getBloodGroupDisplay } from "../utils/formatters";
 
@@ -302,6 +303,7 @@ export const BloodRequestsPage = () => {
                     <span className="font-mono font-bold text-base text-slate-900">
                       {req.requisition_number}
                     </span>
+                    <CopyButton value={req.requisition_number} label="Copy requisition number" />
                     <Badge urgency={req.urgency}>{req.urgency_display}</Badge>
                     <Badge status={req.status}>{req.status_display}</Badge>
                   </div>

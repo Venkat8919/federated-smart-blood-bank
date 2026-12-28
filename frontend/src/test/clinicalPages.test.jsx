@@ -110,7 +110,7 @@ describe('Clinical Workflows & Sprint 1/2 Regression Guards', () => {
 
     render(<BloodInventoryPage />);
     expect(await screen.findByText(/Read-only hospital stock view/i)).toBeInTheDocument();
-    expect(screen.getByText('12')).toBeInTheDocument();
+    expect(screen.getAllByText('12').length).toBeGreaterThanOrEqual(1);
     expect(inventoryApi.getAggregates).toHaveBeenCalledTimes(1);
     expect(inventoryApi.getInventoryUnits).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: /Catalog New Unit/i })).not.toBeInTheDocument();

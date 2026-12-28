@@ -3,7 +3,7 @@
  * Enforces JWT-authenticated plot fetching (blob URLs) and strict error propagation.
  */
 
-import { apiClient, apiRequest } from './client';
+import { apiClient, apiRequest, fetchAllPages } from './client';
 
 export const getAnalyticsOverview = async (params = {}) => {
   return apiRequest(
@@ -48,8 +48,9 @@ export const getFederatedEvaluation = async (params = {}) => {
 };
 
 export const listFlConfigs = async () => {
-  return apiRequest(
-    () => apiClient.get('/analytics/fl-configs/'),
+  return fetchAllPages(
+    '/analytics/fl-configs/',
+    {},
     'Failed to load federated experiment configurations.'
   );
 };

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Droplet,
   CheckCircle2,
@@ -41,6 +41,7 @@ import {
 
 export const DashboardPage = () => {
   const { user, isSystemAdmin, isBankAdmin, isBankStaff, isHospitalStaff, isDonor } = useAuth();
+  const navigate = useNavigate();
   const isBankOperator = isSystemAdmin || isBankAdmin || isBankStaff;
 
   const [loading, setLoading] = useState(true);
@@ -129,13 +130,22 @@ export const DashboardPage = () => {
   if (isDonor) {
     return (
       <div className="space-y-6">
-        <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-rose-950 p-6 rounded-2xl text-white shadow-lg">
-          <h1 className="text-2xl font-black tracking-tight">
-            Welcome, {user?.first_name || user?.username}
-          </h1>
-          <p className="text-sm text-slate-300 mt-1">
-            Registered Blood Donor Portal &mdash; Live donation eligibility and upcoming community camps.
-          </p>
+        <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-rose-950 p-6 rounded-2xl text-white shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-black tracking-tight">
+              Welcome, {user?.first_name || user?.username}
+            </h1>
+            <p className="text-sm text-slate-300 mt-1">
+              Registered Blood Donor Portal &mdash; Live donation eligibility and upcoming community camps.
+            </p>
+          </div>
+          <Link
+            to="/donor-portal"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg transition shrink-0"
+          >
+            Open Donor Portal
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
         </div>
 
         {errors.length > 0 && (
@@ -175,7 +185,9 @@ export const DashboardPage = () => {
           ) : (
             <EmptyState
               title="No donor profile linked yet"
-              description="Contact a participating blood bank to link your clinical donor record to this portal account."
+              description="Create your donor profile in the Donor Portal to track eligibility, view donation history, and request appointments."
+              actionLabel="Create Donor Profile"
+              onAction={() => navigate("/donor-portal")}
             />
           )}
         </div>
@@ -225,13 +237,21 @@ export const DashboardPage = () => {
               {user?.hospital_name || "Hospital Account"} &mdash; Live requisitions and available stock summary.
             </p>
           </div>
-          <Link
-            to="/requests"
-            className="inline-flex items-center gap-2 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg transition"
-          >
-            Submit / Manage Requisitions
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/inventory"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-white/10 hover:bg-white/20 text-white text-xs font-bold rounded-lg border border-white/20 transition"
+            >
+              Check Availability
+            </Link>
+            <Link
+              to="/requests"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg transition"
+            >
+              Submit / Manage Requisitions
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
         </div>
 
         {errors.length > 0 && (

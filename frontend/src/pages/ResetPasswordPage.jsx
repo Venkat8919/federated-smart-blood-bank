@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import { Link, useSearchParams, useParams } from "react-router-dom";
-import { Droplet, Lock, CheckCircle2, ArrowLeft } from "lucide-react";
+import { Droplet, CheckCircle2, ArrowLeft } from "lucide-react";
 import { confirmPasswordReset } from "../api/auth";
 import { extractApiError } from "../api/client";
 import { ErrorAlert } from "../components/common/ErrorAlert";
+import { PasswordInput } from "../components/common/PasswordInput";
 
 export const ResetPasswordPage = () => {
   const [searchParams] = useSearchParams();
@@ -107,31 +108,28 @@ export const ResetPasswordPage = () => {
                 <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
                   New Password
                 </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="password"
-                    required
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-rose-500"
-                  />
-                </div>
+                <PasswordInput
+                  required
+                  minLength={8}
+                  showStrength={true}
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Minimum 8 characters"
+                />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
                   Confirm New Password
                 </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="password"
-                    required
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-rose-500"
-                  />
-                </div>
+                <PasswordInput
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Re-enter new password"
+                />
               </div>
               <button
                 type="submit"

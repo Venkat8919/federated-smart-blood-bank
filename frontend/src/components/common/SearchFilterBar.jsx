@@ -9,12 +9,10 @@ export const SearchFilterBar = ({
   actionButton = null,
   onReset
 }) => {
-  const hasActiveFilters = Boolean(
-    searchQuery ||
-    filters.some(
-      (f) => f.value !== "" && f.value !== "ALL" && f.value !== undefined
-    )
-  );
+  const activeFilterCount =
+    (searchQuery ? 1 : 0) +
+    filters.filter((f) => f.value !== "" && f.value !== "ALL" && f.value !== undefined).length;
+  const hasActiveFilters = activeFilterCount > 0;
 
   return (
     <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -31,10 +29,13 @@ export const SearchFilterBar = ({
           />
           {searchQuery && (
             <button
+              type="button"
               onClick={() => onSearchChange("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              aria-label="Clear search"
+              title="Clear search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-sm text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X className="w-3.5 h-3.5" />
             </button>
           )}
         </div>
@@ -58,10 +59,14 @@ export const SearchFilterBar = ({
 
         {hasActiveFilters && onReset && (
           <button
+            type="button"
             onClick={onReset}
-            className="text-xs font-medium text-rose-600 hover:text-rose-800 px-2 py-1 rounded-md hover:bg-rose-50 transition"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 hover:text-rose-800 px-2.5 py-1.5 rounded-lg hover:bg-rose-50 transition cursor-pointer"
           >
-            Reset Filters
+            <span>Reset Filters</span>
+            <span className="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold leading-none">
+              {activeFilterCount}
+            </span>
           </button>
         )}
       </div>

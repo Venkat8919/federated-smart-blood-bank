@@ -87,6 +87,41 @@ class LoginView(APIView):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
+class DevAccountsStatusView(APIView):
+    """
+    DEBUG-only read-only endpoint reporting whether the known development autofill
+    test accounts are provisioned in the database. NEVER returns passwords.
+    Returns 404 when DEBUG=False.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        from django.conf import settings
+        if not settings.DEBUG:
+            return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        known = [
+            ("admin_apex", "Bank Admin (Apex Regional)"),
+            ("nurse_priya", "Hospital Staff (Victoria)"),
+            ("tech_vikram", "Bank Staff / Phlebotomist"),
+            ("admin_system", "System Superuser"),
+        ]
+        results = []
+        for uname, label in known:
+            user = CustomUser.objects.select_related("blood_bank", "hospital").filter(username__iexact=uname).first()
+            results.append({
+                "username": uname,
+                "label": label,
+                "provisioned": user is not None,
+                "is_active": bool(user.is_active) if user else False,
+                "role": user.role if user else None,
+            })
+        return Response({
+            "accounts": results,
+            "provision_command": "python backend/manage.py provision_dev_accounts",
+        })
+
+
 class LogoutView(APIView):
     """
     User logout and token invalidation endpoint.

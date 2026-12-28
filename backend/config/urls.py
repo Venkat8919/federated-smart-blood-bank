@@ -18,7 +18,7 @@ from rest_framework_simplejwt.views import (
 # Domain ViewSet & Auth View imports
 from users.views import (
     UserViewSet, UserRoleAuditViewSet,
-    RegisterView, LoginView, LogoutView, ProfileView,
+    RegisterView, LoginView, LogoutView, ProfileView, DevAccountsStatusView,
     PasswordChangeView, PasswordResetRequestView, PasswordResetConfirmView
 )
 from hospitals.views import BloodBankViewSet, HospitalViewSet, StorageUnitViewSet
@@ -154,6 +154,7 @@ urlpatterns = [
     # Authentication & Profile APIs
     path("api/v1/auth/register/", RegisterView.as_view(), name="auth-register"),
     path("api/v1/auth/login/", LoginView.as_view(), name="auth-login"),
+    path("api/v1/auth/dev-accounts/", DevAccountsStatusView.as_view(), name="auth-dev-accounts"),
     path("api/v1/auth/logout/", LogoutView.as_view(), name="auth-logout"),
     path("api/v1/auth/profile/", ProfileView.as_view(), name="auth-profile"),
     path("api/v1/auth/password-change/", PasswordChangeView.as_view(), name="auth-password-change"),

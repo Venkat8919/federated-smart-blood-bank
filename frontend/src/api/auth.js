@@ -42,6 +42,11 @@ export const getCurrentUserProfile = async () => {
   return response.data;
 };
 
+export const getDevAccountsStatus = async () => {
+  const response = await apiClient.get('/auth/dev-accounts/');
+  return response.data;
+};
+
 export const changePassword = async (passwordData) => {
   const response = await apiClient.post('/auth/password-change/', {
     old_password: passwordData.current_password || passwordData.old_password,

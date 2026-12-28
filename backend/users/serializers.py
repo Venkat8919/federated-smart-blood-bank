@@ -40,6 +40,7 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
     Serializer for registering a new user.
     Enforces password rules and role assignment security.
     """
+    email = serializers.EmailField(required=True, allow_blank=False)
     password = serializers.CharField(write_only=True, min_length=8)
     password_confirm = serializers.CharField(write_only=True, required=False)
 
@@ -53,14 +54,20 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         read_only_fields = ["id"]
 
     def validate_email(self, value):
-        if CustomUser.objects.filter(email__iexact=value).exists():
+        normalized = (value or "").strip().lower()
+        if not normalized:
+            raise serializers.ValidationError("A valid email address is required.")
+        if CustomUser.objects.filter(email__iexact=normalized).exists():
             raise serializers.ValidationError("A user with this email address already exists.")
-        return value.lower()
+        return normalized
 
     def validate_username(self, value):
-        if CustomUser.objects.filter(username__iexact=value).exists():
+        normalized = (value or "").strip()
+        if not normalized:
+            raise serializers.ValidationError("Username cannot be blank.")
+        if CustomUser.objects.filter(username__iexact=normalized).exists():
             raise serializers.ValidationError("This username is already taken.")
-        return value
+        return normalized
 
     def validate(self, attrs):
         password = attrs.get("password")
@@ -121,25 +128,28 @@ class LoginSerializer(serializers.Serializer):
     password = serializers.CharField(write_only=True, required=True)
 
     def validate(self, attrs):
-        username_or_email = attrs.get("username")
+        username_or_email = (attrs.get("username") or "").strip()
         password = attrs.get("password")
 
-        user = None
-        # Check if username_or_email is an email
+        candidate = None
         if "@" in username_or_email:
-            try:
-                user_obj = CustomUser.objects.get(email__iexact=username_or_email)
-                user = authenticate(username=user_obj.username, password=password)
-            except CustomUser.DoesNotExist:
-                user = None
+            candidate = CustomUser.objects.filter(email__iexact=username_or_email).first()
         else:
-            user = authenticate(username=username_or_email, password=password)
+            candidate = CustomUser.objects.filter(username__iexact=username_or_email).first()
 
-        if not user:
+        if candidate is None:
             raise serializers.ValidationError("Invalid credentials. Please verify your username/email and password.")
 
-        if not user.is_active:
+        # Verify password first so inactive status is only disclosed to holders of the right password
+        if not candidate.check_password(password):
+            raise serializers.ValidationError("Invalid credentials. Please verify your username/email and password.")
+
+        if not candidate.is_active:
             raise serializers.ValidationError("This account has been disabled. Please contact the administrator.")
+
+        user = authenticate(username=candidate.username, password=password)
+        if not user:
+            raise serializers.ValidationError("Invalid credentials. Please verify your username/email and password.")
 
         attrs["user"] = user
         return attrs

@@ -1,6 +1,8 @@
 import React, { Suspense, lazy } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
+import { ToastProvider } from "./context/ToastContext";
+import { ScrollToTop } from "./components/layout/ScrollToTop";
 import { ProtectedRoute } from "./components/layout/ProtectedRoute";
 import { AppLayout } from "./components/layout/AppLayout";
 import { LoadingSpinner } from "./components/common/LoadingSpinner";
@@ -63,8 +65,10 @@ const GRID_ADMINISTRATORS = [
 export default function App() {
   return (
     <BrowserRouter>
-      <AuthProvider>
-        <Suspense fallback={<LoadingSpinner fullHeight message="Loading clinical workspace..." />}>
+      <ScrollToTop />
+      <ToastProvider>
+        <AuthProvider>
+          <Suspense fallback={<LoadingSpinner fullHeight message="Loading clinical workspace..." />}>
         <Routes>
           {/* Public Authentication Routes */}
           <Route path="/login" element={<LoginPage />} />
@@ -218,9 +222,10 @@ export default function App() {
 
           {/* Catch-all redirection to root */}
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+          </Routes>
         </Suspense>
       </AuthProvider>
+      </ToastProvider>
     </BrowserRouter>
   );
 }

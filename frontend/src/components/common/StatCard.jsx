@@ -58,27 +58,39 @@ export const StatCard = ({
     neutral: "text-slate-600 bg-slate-50 border-slate-200"
   };
 
+  const handleKeyDown = (e) => {
+    if (onClick && (e.key === "Enter" || e.key === " ")) {
+      e.preventDefault();
+      onClick();
+    }
+  };
+
   return (
     <div
       onClick={onClick}
-      className={`bg-white rounded-xl p-5 border border-slate-200 shadow-xs transition-all ${
-        onClick ? "cursor-pointer hover:shadow-md" : ""
+      onKeyDown={handleKeyDown}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      className={`bg-white rounded-xl p-5 border border-slate-200 shadow-xs transition-all duration-150 ${
+        onClick
+          ? `cursor-pointer hover:shadow-md ${theme.hover} focus:outline-hidden focus:ring-2 focus:ring-rose-500/30`
+          : "hover:border-slate-300/80"
       }`}
     >
-      <div className="flex items-center justify-between">
-        <p className="text-sm font-medium text-slate-500">{title}</p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-medium text-slate-500 truncate">{title}</p>
         {Icon && (
-          <div className={`p-2.5 rounded-lg ${theme.bg} ${theme.text}`}>
+          <div className={`p-2.5 rounded-lg shrink-0 ${theme.bg} ${theme.text}`}>
             <Icon className="w-5 h-5" />
           </div>
         )}
       </div>
 
       <div className="mt-3 flex items-baseline justify-between gap-2">
-        <h3 className="text-2xl font-bold tracking-tight text-slate-900">{value}</h3>
+        <h3 className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">{value}</h3>
         {trend && (
           <span
-            className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${
+            className={`text-xs font-semibold px-2 py-0.5 rounded-full border shrink-0 ${
               trendStyles[trendType] || trendStyles.neutral
             }`}
           >
@@ -87,7 +99,7 @@ export const StatCard = ({
         )}
       </div>
 
-      {subtext && <p className="mt-2 text-xs text-slate-500">{subtext}</p>}
+      {subtext && <p className="mt-2 text-xs text-slate-500 leading-relaxed">{subtext}</p>}
     </div>
   );
 };

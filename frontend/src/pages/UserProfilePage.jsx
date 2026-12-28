@@ -5,6 +5,8 @@ import { changePassword } from "../api/auth";
 import { extractApiError } from "../api/client";
 import { ErrorAlert } from "../components/common/ErrorAlert";
 import { Badge } from "../components/common/Badge";
+import { PasswordInput } from "../components/common/PasswordInput";
+import { CopyButton } from "../components/common/CopyButton";
 
 export const UserProfilePage = () => {
   const { user } = useAuth();
@@ -73,8 +75,9 @@ export const UserProfilePage = () => {
           </div>
           <div>
             <h2 className="text-xl font-bold text-slate-900">{displayName}</h2>
-            <p className="text-xs text-slate-500 font-mono mt-0.5">
-              @{user?.username} &bull; ID: {user?.id}
+            <p className="text-xs text-slate-500 font-mono mt-0.5 flex items-center gap-1 flex-wrap">
+              <span>@{user?.username} &bull; ID: {user?.id}</span>
+              <CopyButton value={user?.id} label="Copy user ID" />
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <Badge variant="purple">{user?.role_display || user?.role}</Badge>
@@ -140,12 +143,12 @@ export const UserProfilePage = () => {
               <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                 Current Password
               </label>
-              <input
-                type="password"
+              <PasswordInput
                 required
+                showIcon={false}
+                autoComplete="current-password"
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-rose-500 focus:bg-white"
                 placeholder="Enter current password"
               />
             </div>
@@ -154,13 +157,14 @@ export const UserProfilePage = () => {
               <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                 New Password
               </label>
-              <input
-                type="password"
+              <PasswordInput
                 required
                 minLength={8}
+                showIcon={false}
+                showStrength={true}
+                autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-rose-500 focus:bg-white"
                 placeholder="Minimum 8 characters"
               />
             </div>
@@ -169,13 +173,13 @@ export const UserProfilePage = () => {
               <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                 Confirm New Password
               </label>
-              <input
-                type="password"
+              <PasswordInput
                 required
                 minLength={8}
+                showIcon={false}
+                autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-rose-500 focus:bg-white"
                 placeholder="Re-enter new password"
               />
             </div>

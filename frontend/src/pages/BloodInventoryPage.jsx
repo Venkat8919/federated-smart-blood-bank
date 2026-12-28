@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Plus, ShieldCheck, AlertTriangle, Clock, Thermometer } from "lucide-react";
+import { Plus, ShieldCheck, AlertTriangle, Clock, Thermometer, RefreshCw } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 import {
   getInventoryUnits,
   getAggregates,
@@ -17,11 +18,13 @@ import { LoadingSpinner } from "../components/common/LoadingSpinner";
 import { EmptyState } from "../components/common/EmptyState";
 import { ErrorAlert } from "../components/common/ErrorAlert";
 import { Badge } from "../components/common/Badge";
+import { CopyButton } from "../components/common/CopyButton";
 import { BLOOD_GROUPS, BLOOD_UNIT_STATUSES } from "../utils/constants";
 import { formatTimeRemaining } from "../utils/formatters";
 
 export const BloodInventoryPage = () => {
   const { user, isSystemAdmin, isBankAdmin, isBankStaff } = useAuth();
+  const toast = useToast();
   const canMutate = isSystemAdmin || isBankAdmin || isBankStaff;
   const canSweep = isSystemAdmin || isBankAdmin;
 
@@ -105,9 +108,9 @@ export const BloodInventoryPage = () => {
     setSweepMessage(null);
     try {
       const result = await sweepExpiredUnits(user?.blood_bank || undefined);
-      setSweepMessage(
-        `Automated sweep completed: ${result.expired_units_swept ?? 0} unit(s) transitioned to EXPIRED.`
-      );
+      const msg = `Automated sweep completed: ${result.expired_units_swept ?? 0} unit(s) transitioned to EXPIRED.`;
+      setSweepMessage(msg);
+      toast.success(msg);
       await loadInventory();
     } catch (err) {
       setError(err.message || "Failed to run automated expiry sweep.");
@@ -190,11 +193,20 @@ export const BloodInventoryPage = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={loadInventory}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg border border-slate-300 transition disabled:opacity-50 cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
           {canSweep && (
             <button
               onClick={handleSweepExpired}
-              className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg border border-slate-300 transition"
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg border border-slate-300 transition cursor-pointer"
             >
               <Clock className="w-3.5 h-3.5 text-amber-600" />
               Sweep Expired Units
@@ -203,7 +215,7 @@ export const BloodInventoryPage = () => {
           {canMutate && (
             <button
               onClick={() => setIsModalOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold rounded-lg shadow-xs transition"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold rounded-lg shadow-xs transition cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Catalog New Unit
@@ -211,6 +223,58 @@ export const BloodInventoryPage = () => {
           )}
         </div>
       </div>
+
+      {/* Interactive Status Summary Strip */}
+      {!loading && (canMutate ? (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {[
+            { label: "Available Units", key: "AVAILABLE", count: units.filter((u) => u.status === "AVAILABLE").length, activeClass: "border-emerald-400 bg-emerald-50 ring-1 ring-emerald-200", numClass: "text-emerald-700" },
+            { label: "Quarantine (TTI)", key: "QUARANTINE", count: units.filter((u) => u.status === "QUARANTINE").length, activeClass: "border-amber-400 bg-amber-50 ring-1 ring-amber-200", numClass: "text-amber-700" },
+            { label: "Reserved", key: "RESERVED", count: units.filter((u) => u.status === "RESERVED").length, activeClass: "border-indigo-400 bg-indigo-50 ring-1 ring-indigo-200", numClass: "text-indigo-700" },
+            { label: "Expired", key: "EXPIRED", count: units.filter((u) => u.status === "EXPIRED").length, activeClass: "border-rose-400 bg-rose-50 ring-1 ring-rose-200", numClass: "text-rose-700" },
+          ].map((card) => {
+            const isSelected = statusFilter === card.key;
+            return (
+              <button
+                key={card.key}
+                type="button"
+                onClick={() => setStatusFilter(isSelected ? "ALL" : card.key)}
+                className={`p-3.5 rounded-xl border text-left transition cursor-pointer ${
+                  isSelected ? card.activeClass : "bg-white border-slate-200 hover:border-slate-300"
+                }`}
+              >
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  {card.label}
+                </div>
+                <div className={`text-2xl font-black mt-1 tabular-nums ${card.numClass}`}>
+                  {card.count}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="p-3.5 rounded-xl border bg-white border-slate-200">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Total Available Units</div>
+            <div className="text-2xl font-black mt-1 tabular-nums text-emerald-700">
+              {aggregates.reduce((sum, a) => sum + (a.available_units || 0), 0)}
+            </div>
+          </div>
+          <div className="p-3.5 rounded-xl border bg-white border-slate-200">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Partner Blood Banks</div>
+            <div className="text-2xl font-black mt-1 tabular-nums text-slate-900">
+              {new Set(aggregates.map((a) => a.blood_bank).filter(Boolean)).size}
+            </div>
+          </div>
+          <div className="p-3.5 rounded-xl border bg-white border-slate-200">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Stock Lines Displayed</div>
+            <div className="text-2xl font-black mt-1 tabular-nums text-sky-700">
+              {filteredAggregates.length}
+            </div>
+          </div>
+        </div>
+      ))}
 
       <ErrorAlert message={error} onDismiss={() => setError(null)} />
 
@@ -346,7 +410,10 @@ export const BloodInventoryPage = () => {
                   return (
                     <tr key={unit.id} className="hover:bg-slate-50/80 transition">
                       <td className="px-5 py-4">
-                        <div className="font-mono font-bold text-slate-900 text-sm">{unit.unit_barcode}</div>
+                        <div className="flex items-center gap-1">
+                          <span className="font-mono font-bold text-slate-900 text-sm">{unit.unit_barcode}</span>
+                          <CopyButton value={unit.unit_barcode} label="Copy unit barcode" />
+                        </div>
                         <div className="text-[11px] text-slate-400">Vol: {unit.volume_ml} mL</div>
                       </td>
                       <td className="px-4 py-4">

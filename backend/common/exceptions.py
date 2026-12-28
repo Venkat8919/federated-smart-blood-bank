@@ -7,6 +7,7 @@ from django.core.exceptions import (
     PermissionDenied as DjangoPermissionDenied,
     ValidationError as DjangoValidationError,
 )
+from django.db import DatabaseError, IntegrityError, OperationalError
 from django.db.models.deletion import ProtectedError
 from rest_framework import status
 from rest_framework.response import Response
@@ -27,6 +28,28 @@ def custom_exception_handler(exc, context):
                 )
             },
             status=status.HTTP_409_CONFLICT,
+        )
+
+    if isinstance(exc, IntegrityError):
+        return Response(
+            {
+                "error": (
+                    "A record with this unique information already exists "
+                    "or violates a database constraint."
+                )
+            },
+            status=status.HTTP_409_CONFLICT,
+        )
+
+    if isinstance(exc, (OperationalError, DatabaseError)):
+        return Response(
+            {
+                "error": (
+                    "Database service is temporarily unavailable. "
+                    "Please verify PostgreSQL is running and try again."
+                )
+            },
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
 
     if isinstance(exc, DjangoValidationError):

@@ -1,22 +1,57 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
-import { Droplet, Lock, User, ArrowRight, KeyRound } from "lucide-react";
+import { Droplet, User, ArrowRight, KeyRound } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { getDevAccountsStatus } from "../api/auth";
 import { ErrorAlert } from "../components/common/ErrorAlert";
+import { PasswordInput } from "../components/common/PasswordInput";
+
+const DEV_PRESETS = [
+  { username: "admin_apex", password: "Password@123!", label: "Bank Admin (Apex Regional)" },
+  { username: "nurse_priya", password: "Password@123!", label: "Hospital Staff (Victoria)" },
+  { username: "tech_vikram", password: "Password@123!", label: "Bank Staff / Phlebotomist" },
+  { username: "admin_system", password: "Password@123!", label: "System Superuser" },
+];
 
 export const LoginPage = () => {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [devAccountsMap, setDevAccountsMap] = useState({});
+  const [devStatusLoaded, setDevStatusLoaded] = useState(false);
+  const [provisionCmd, setProvisionCmd] = useState("python backend/manage.py provision_dev_accounts");
 
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const from = location.state?.from?.pathname || "/";
 
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    let active = true;
+    getDevAccountsStatus()
+      .then((res) => {
+        if (!active) return;
+        const map = {};
+        for (const acc of res?.accounts || []) {
+          map[acc.username] = acc;
+        }
+        setDevAccountsMap(map);
+        if (res?.provision_command) setProvisionCmd(res.provision_command);
+        setDevStatusLoaded(true);
+      })
+      .catch(() => {
+        if (active) setDevStatusLoaded(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
     if (!username.trim() || !password) {
       setError("Please enter both institutional ID / username and password.");
       return;
@@ -35,10 +70,26 @@ export const LoginPage = () => {
   };
 
   const handleAutofillPreset = (presetUsername, presetPassword) => {
+    const info = devAccountsMap[presetUsername];
+    if (devStatusLoaded && info && (!info.provisioned || !info.is_active)) {
+      setError(
+        !info.provisioned
+          ? `Account '${presetUsername}' is not provisioned in the database. Run: ${provisionCmd}`
+          : `Account '${presetUsername}' is disabled. Contact the administrator.`
+      );
+      return;
+    }
     setUsername(presetUsername);
     setPassword(presetPassword);
     setError(null);
   };
+
+  const hasMissingDevAccount =
+    devStatusLoaded &&
+    DEV_PRESETS.some((p) => {
+      const info = devAccountsMap[p.username];
+      return info && (!info.provisioned || !info.is_active);
+    });
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-rose-950 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
@@ -89,18 +140,13 @@ export const LoginPage = () => {
               <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
                 Password
               </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="password"
-                  required
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-rose-500 focus:bg-white"
-                  placeholder="Enter password"
-                />
-              </div>
+              <PasswordInput
+                required
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter password"
+              />
               <div className="flex justify-end mt-1.5">
                 <Link to="/forgot-password" className="text-[11px] font-semibold text-rose-600 hover:text-rose-700">
                   Forgot password?
@@ -126,46 +172,56 @@ export const LoginPage = () => {
                 <span>Dev Autofill Test Accounts</span>
               </div>
               <p className="text-[11px] text-slate-400 mb-3">
-                Development-only autofill helper. Click an account and submit to authenticate against Django:
+                Development-only autofill helper. Click a provisioned account and submit to authenticate against Django:
               </p>
 
               <div className="grid grid-cols-2 gap-2 text-xs">
-                <button
-                  type="button"
-                  onClick={() => handleAutofillPreset("admin_apex", "Password@123!")}
-                  className="p-2 text-left bg-slate-50 hover:bg-rose-50 hover:border-rose-300 rounded-lg border border-slate-200 transition cursor-pointer"
-                >
-                  <div className="font-semibold text-slate-800">admin_apex</div>
-                  <div className="text-[10px] text-slate-500">Bank Admin (Apex Regional)</div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleAutofillPreset("nurse_priya", "Password@123!")}
-                  className="p-2 text-left bg-slate-50 hover:bg-rose-50 hover:border-rose-300 rounded-lg border border-slate-200 transition cursor-pointer"
-                >
-                  <div className="font-semibold text-slate-800">nurse_priya</div>
-                  <div className="text-[10px] text-slate-500">Hospital Staff (Victoria)</div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleAutofillPreset("tech_vikram", "Password@123!")}
-                  className="p-2 text-left bg-slate-50 hover:bg-rose-50 hover:border-rose-300 rounded-lg border border-slate-200 transition cursor-pointer"
-                >
-                  <div className="font-semibold text-slate-800">tech_vikram</div>
-                  <div className="text-[10px] text-slate-500">Bank Staff / Phlebotomist</div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleAutofillPreset("admin_system", "Password@123!")}
-                  className="p-2 text-left bg-slate-50 hover:bg-rose-50 hover:border-rose-300 rounded-lg border border-slate-200 transition cursor-pointer"
-                >
-                  <div className="font-semibold text-slate-800">admin_system</div>
-                  <div className="text-[10px] text-slate-500">System Superuser</div>
-                </button>
+                {DEV_PRESETS.map((preset) => {
+                  const info = devAccountsMap[preset.username];
+                  const isReady = !devStatusLoaded || (info?.provisioned && info?.is_active);
+                  const badgeText = !devStatusLoaded
+                    ? null
+                    : !info?.provisioned
+                    ? "Not provisioned"
+                    : !info?.is_active
+                    ? "Disabled"
+                    : "Ready";
+                  const badgeClass =
+                    badgeText === "Ready"
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      : "bg-amber-50 text-amber-800 border-amber-200";
+                  return (
+                    <button
+                      key={preset.username}
+                      type="button"
+                      disabled={devStatusLoaded && !isReady}
+                      onClick={() => handleAutofillPreset(preset.username, preset.password)}
+                      className={`p-2 text-left rounded-lg border transition ${
+                        isReady
+                          ? "bg-slate-50 hover:bg-rose-50 hover:border-rose-300 border-slate-200 cursor-pointer"
+                          : "bg-slate-100 border-slate-200 opacity-70 cursor-not-allowed"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-semibold text-slate-800">{preset.username}</span>
+                        {badgeText && (
+                          <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold border ${badgeClass}`}>
+                            {badgeText}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[10px] text-slate-500 mt-0.5">{preset.label}</div>
+                    </button>
+                  );
+                })}
               </div>
+
+              {hasMissingDevAccount && (
+                <div className="mt-3 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
+                  Some dev accounts are not yet provisioned in PostgreSQL. Run:{" "}
+                  <code className="font-mono font-semibold">{provisionCmd}</code>
+                </div>
+              )}
             </div>
           )}
 

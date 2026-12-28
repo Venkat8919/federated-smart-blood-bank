@@ -24,6 +24,8 @@ import {
 import { unwrapList } from "../../api/client";
 import { Modal } from "../common/Modal";
 import { ErrorAlert } from "../common/ErrorAlert";
+import { CopyButton } from "../common/CopyButton";
+import { useToast } from "../../context/ToastContext";
 
 const SUPPORTED_BANKS = [
   { id: "BB-METRO-01", label: "Metro Central Blood Bank (BB-METRO-01)" },
@@ -45,6 +47,7 @@ const statusBadgeClass = (status) => {
 };
 
 export const ExperimentManagementPanel = ({ isSystemAdmin, checkpointOptions = [], onRunUpdated }) => {
+  const toast = useToast();
   const [configs, setConfigs] = useState([]);
   const [selectedLiveId, setSelectedLiveId] = useState(null);
   const [liveSnapshot, setLiveSnapshot] = useState(null);
@@ -148,10 +151,13 @@ export const ExperimentManagementPanel = ({ isSystemAdmin, checkpointOptions = [
       setShowCreate(false);
       setSelectedLiveId(created.id);
       setNotice(`Created experiment '${created.name}'.`);
+      toast.success(`Created experiment '${created.name}'.`);
       setForm((prev) => ({ ...prev, name: "", description: "" }));
       await loadConfigs();
     } catch (err) {
-      setError(err.message || "Failed to create experiment.");
+      const msg = err.message || "Failed to create experiment.";
+      setError(msg);
+      toast.error(msg);
     }
   };
 
@@ -163,25 +169,35 @@ export const ExperimentManagementPanel = ({ isSystemAdmin, checkpointOptions = [
       if (action === "start") {
         await startFlExperiment(exp.id);
         setSelectedLiveId(exp.id);
-        setNotice(`Started Flower server & client processes for '${exp.name}'.`);
+        const msg = `Started Flower server & client processes for '${exp.name}'.`;
+        setNotice(msg);
+        toast.success(msg);
       } else if (action === "stop") {
         if (!window.confirm(`Gracefully stop running experiment '${exp.name}'?`)) return;
         await stopFlExperiment(exp.id);
-        setNotice(`Stop signal sent to '${exp.name}'.`);
+        const msg = `Stop signal sent to '${exp.name}'.`;
+        setNotice(msg);
+        toast.info(msg);
       } else if (action === "resume") {
         await resumeFlExperiment(exp.id);
         setSelectedLiveId(exp.id);
-        setNotice(`Resumed '${exp.name}' from verified global checkpoint.`);
+        const msg = `Resumed '${exp.name}' from verified global checkpoint.`;
+        setNotice(msg);
+        toast.success(msg);
       } else if (action === "delete") {
         if (!window.confirm(`Delete experiment configuration '${exp.name}'?`)) return;
         await deleteFlConfig(exp.id);
         if (selectedLiveId === exp.id) setSelectedLiveId(null);
-        setNotice(`Deleted '${exp.name}'.`);
+        const msg = `Deleted '${exp.name}'.`;
+        setNotice(msg);
+        toast.success(msg);
       }
       await loadConfigs();
       if (onRunUpdated) onRunUpdated();
     } catch (err) {
-      setError(err.message || `Action '${action}' failed.`);
+      const msg = err.message || `Action '${action}' failed.`;
+      setError(msg);
+      toast.error(msg);
     } finally {
       setBusyId(null);
     }
@@ -300,13 +316,16 @@ export const ExperimentManagementPanel = ({ isSystemAdmin, checkpointOptions = [
                         />
                       </td>
                       <td className="px-3 py-2.5">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedLiveId(exp.id)}
-                          className="font-bold text-slate-900 hover:text-indigo-700 text-left"
-                        >
-                          {exp.name}
-                        </button>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedLiveId(exp.id)}
+                            className="font-bold text-slate-900 hover:text-indigo-700 text-left"
+                          >
+                            {exp.name}
+                          </button>
+                          <CopyButton value={exp.id} label="Copy experiment ID" />
+                        </div>
                         {exp.description && <div className="text-[11px] text-slate-500">{exp.description}</div>}
                       </td>
                       <td className="px-3 py-2.5 font-mono text-[11px]">

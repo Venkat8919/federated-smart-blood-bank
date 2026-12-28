@@ -10,6 +10,8 @@ export const LoadingSpinner = ({ message = "Loading data...", size = "md", fullH
 
   return (
     <div
+      role="status"
+      aria-live="polite"
       className={`flex flex-col items-center justify-center p-8 ${
         fullHeight ? "min-h-[50vh]" : ""
       }`}
